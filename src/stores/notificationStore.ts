@@ -44,6 +44,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
   },
 
   markAsRead: async (id: string) => {
+    const wasUnread = get().notifications.some((n) => n.id === id && !n.is_read);
     await supabase
       .from('notifications')
       .update({ is_read: true })
@@ -53,7 +54,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
       notifications: state.notifications.map((n) =>
         n.id === id ? { ...n, is_read: true } : n
       ),
-      unreadCount: Math.max(0, state.unreadCount - 1),
+      unreadCount: wasUnread ? Math.max(0, state.unreadCount - 1) : state.unreadCount,
     }));
   },
 
@@ -71,26 +72,36 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
   },
 
   addNotification: (notification: Notification) => {
-    set((state) => ({
-      notifications: [notification, ...state.notifications],
-      unreadCount: state.unreadCount + (notification.is_read ? 0 : 1),
-    }));
+    set((state) => {
+      const exists = state.notifications.some((n) => n.id === notification.id);
+      const notifications = exists
+        ? state.notifications.map((n) => (n.id === notification.id ? notification : n))
+        : [notification, ...state.notifications].slice(0, 50);
+      return {
+        notifications,
+        unreadCount: notifications.filter((n) => !n.is_read).length,
+      };
+    });
   },
 
   subscribeToNotifications: (userId: string) => {
+    const handle = (payload: any) => {
+      const row = payload.new as Notification;
+      if (!row || row.user_id !== userId) return;
+      get().addNotification(row);
+    };
+
     const channel = supabase
       .channel(`notifications:${userId}`)
       .on(
         'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          get().addNotification(payload.new as Notification);
-        }
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        handle
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        handle
       )
       .subscribe();
 

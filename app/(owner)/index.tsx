@@ -131,7 +131,7 @@ export default function OwnerHomeScreen() {
           <TouchableOpacity onPress={toggleTheme} style={styles.iconBtn}>
             <Text style={{ fontSize: 18 }}>{isDark ? '☀️' : '🌙'}</Text>
           </TouchableOpacity>
-          <NotificationBell count={unreadCount} onPress={() => {}} />
+          <NotificationBell count={unreadCount} onPress={() => router.push('/notifications')} />
         </View>
       </View>
 
@@ -290,7 +290,7 @@ export default function OwnerHomeScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.shortcutRow, { borderBottomWidth: 0 }]}
+            style={[styles.shortcutRow, { borderBottomColor: theme.border }]}
             onPress={() => router.push('/(owner)/wardens')}
           >
             <Text style={{ fontSize: 20 }}>🛡️</Text>
@@ -298,6 +298,34 @@ export default function OwnerHomeScreen() {
               <Text style={[styles.shortcutTitle, { color: theme.text }]}>Manage Property Wardens</Text>
               <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>
                 Add managers, assign properties & roles
+              </Text>
+            </View>
+            <Text style={{ fontSize: 18, color: theme.primary }}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.shortcutRow, { borderBottomColor: theme.border }]}
+            onPress={() => router.push('/(owner)/tenants')}
+          >
+            <Text style={{ fontSize: 20 }}>👥</Text>
+            <View style={{ flex: 1, marginLeft: Spacing.sm }}>
+              <Text style={[styles.shortcutTitle, { color: theme.text }]}>Tenant Directory & Personal Messages</Text>
+              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>
+                Full KYC, room, deposit, dues, call and message
+              </Text>
+            </View>
+            <Text style={{ fontSize: 18, color: theme.primary }}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.shortcutRow, { borderBottomWidth: 0 }]}
+            onPress={() => router.push('/(owner)/emergency')}
+          >
+            <Text style={{ fontSize: 20 }}>🚨</Text>
+            <View style={{ flex: 1, marginLeft: Spacing.sm }}>
+              <Text style={[styles.shortcutTitle, { color: theme.text }]}>Emergency Alerts</Text>
+              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>
+                Live broadcasts with sender room and phone
               </Text>
             </View>
             <Text style={{ fontSize: 18, color: theme.primary }}>›</Text>

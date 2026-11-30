@@ -237,3 +237,172 @@ export const saveTermsGateEnabled = async (enabled: boolean, updatedBy?: string)
   );
   if (error) throw new Error(friendlyDbError(error));
 };
+
+// ── Approval gating, PAN repair, safety, owner directory (migration 012) ──
+const rpcError = (error: any): Error => {
+  const code = (error as any)?.code;
+  if (code === 'PGRST202') {
+    return new Error(
+      'This feature is not enabled on the server yet. Apply supabase/migrations/012_client_updates.sql in the Supabase SQL Editor.'
+    );
+  }
+  return new Error(friendlyDbError(error));
+};
+
+export interface RegistrationStatusInfo {
+  status: 'pending' | 'approved' | 'rejected' | 'resubmission';
+  reason: string | null;
+  fullName: string | null;
+  propertyId: string | null;
+  submittedAt: string | null;
+}
+
+export const getRegistrationStatus = async (): Promise<RegistrationStatusInfo | null> => {
+  if (!isSupabaseConfigured) return null;
+  const { data, error } = await supabase.rpc('get_registration_status');
+  if (error) throw rpcError(error);
+  const row = (Array.isArray(data) ? data[0] : data) as any;
+  if (!row) return null;
+  return {
+    status: row.status,
+    reason: row.reason ?? null,
+    fullName: row.full_name ?? null,
+    propertyId: row.property_id ?? null,
+    submittedAt: row.submitted_at ?? null,
+  };
+};
+
+export const approveRegistration = async (registrationId: string, propertyId?: string): Promise<string> => {
+  const { data, error } = await supabase.rpc('approve_registration', {
+    p_registration_id: registrationId,
+    p_property_id: propertyId ?? null,
+  });
+  if (error) throw rpcError(error);
+  return String(data);
+};
+
+export const rejectRegistration = async (registrationId: string, reason: string): Promise<void> => {
+  const { error } = await supabase.rpc('reject_registration', {
+    p_registration_id: registrationId,
+    p_reason: reason,
+  });
+  if (error) throw rpcError(error);
+};
+
+export const resubmitRegistration = async (registrationId: string): Promise<void> => {
+  const { error } = await supabase.rpc('resubmit_registration', { p_registration_id: registrationId });
+  if (error) throw rpcError(error);
+};
+
+export const getPanKeyStatus = async (): Promise<{ exists: boolean; length: number }> => {
+  const { data, error } = await supabase.rpc('pan_key_status');
+  if (error) throw rpcError(error);
+  const row = (Array.isArray(data) ? data[0] : data) as any;
+  return { exists: Boolean(row?.exists), length: Number(row?.length ?? 0) };
+};
+
+export const ensurePanKey = async (): Promise<boolean> => {
+  const { data, error } = await supabase.rpc('ensure_pan_key');
+  if (error) throw rpcError(error);
+  return Boolean(data);
+};
+
+export const markPresence = async (status: 'present' | 'absent'): Promise<string> => {
+  const { data, error } = await supabase.rpc('mark_presence', { p_status: status });
+  if (error) throw rpcError(error);
+  return String(data);
+};
+
+export interface EmergencyAlertInput {
+  alertType: string;
+  description?: string;
+  severity?: 'low' | 'medium' | 'high' | 'critical';
+}
+
+export const sendEmergencyAlert = async (input: EmergencyAlertInput): Promise<string> => {
+  const { data, error } = await supabase.rpc('send_emergency_alert', {
+    p_alert_type: input.alertType,
+    p_description: input.description ?? null,
+    p_severity: input.severity ?? 'high',
+  });
+  if (error) throw rpcError(error);
+  return String(data);
+};
+
+export const resolveEmergencyAlert = async (id: string, note?: string): Promise<void> => {
+  const { error } = await supabase.rpc('resolve_emergency_alert', {
+    p_alert_id: id,
+    p_note: note ?? null,
+  });
+  if (error) throw rpcError(error);
+};
+
+export interface EmergencyAlert {
+  id: string;
+  alert_type: string;
+  severity: string;
+  description: string;
+  sender_name: string;
+  sender_phone: string;
+  room_no: string;
+  bed_label: string | null;
+  property_name: string;
+  is_active: boolean;
+  created_at: string;
+  resolved_at: string | null;
+  resolution_note: string | null;
+  recipient_count: number;
+}
+
+export const getActiveEmergencyAlerts = async (): Promise<EmergencyAlert[]> => {
+  const { data, error } = await supabase.rpc('get_active_emergency_alerts');
+  if (error) throw rpcError(error);
+  return (data ?? []) as EmergencyAlert[];
+};
+
+export interface PresenceBoardRow {
+  tenant_id: string;
+  full_name: string;
+  room_no: string;
+  status: 'present' | 'absent';
+  marked_at: string;
+}
+
+export const getPresenceBoard = async (): Promise<PresenceBoardRow[]> => {
+  const { data, error } = await supabase.rpc('get_presence_board');
+  if (error) throw rpcError(error);
+  return (data ?? []) as PresenceBoardRow[];
+};
+
+export interface OwnerTenantRow {
+  tenant_id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  category: string;
+  property_name: string;
+  room_no: string | null;
+  bed_label: string | null;
+  deposit_paise: number;
+  due_paise: number;
+  registration_status: string;
+  college_name: string | null;
+  company_name: string | null;
+  joined_at: string;
+}
+
+export const getOwnerTenantDirectory = async (): Promise<OwnerTenantRow[]> => {
+  const { data, error } = await supabase.rpc('owner_tenant_directory');
+  if (error) throw rpcError(error);
+  return (data ?? []) as OwnerTenantRow[];
+};
+
+export const sendPersonalMessage = async (userId: string, title: string, body: string): Promise<void> => {
+  const { error } = await supabase.rpc('send_personal_message', {
+    p_user_id: userId,
+    p_title: title,
+    p_body: body,
+  });
+  if (error) throw rpcError(error);
+};

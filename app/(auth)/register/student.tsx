@@ -95,27 +95,29 @@ export default function StudentRegisterScreen() {
     setIsLoading(true);
     setFormError('');
     try {
-      // 1. Create auth user
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: data.email.toLowerCase().trim(),
-        password: data.password,
-        options: {
-          data: { role: 'tenant', full_name: data.full_name, phone: data.phone },
-        },
-      });
-      if (authError || !authData.user) throw authError ?? new Error('Signup failed');
+      // 1. Reuse an existing signed-in session (returning applicant after
+      //    email confirmation). Otherwise create the auth account.
+      const { data: sessionData } = await supabase.auth.getSession();
+      let userId = sessionData.session?.user?.id;
+      if (!userId) {
+        const { data: authData, error: authError } = await supabase.auth.signUp({
+          email: data.email.toLowerCase().trim(),
+          password: data.password,
+          options: {
+            data: { role: 'tenant', category: 'student', full_name: data.full_name, phone: data.phone },
+          },
+        });
+        if (authError || !authData.user) throw authError ?? new Error('Signup failed');
 
-      // Document uploads need an authenticated session. When Supabase email
-      // confirmation is enabled, signUp() returns a user but NO session, and
-      // storage would reject the upload with an RLS error.
-      if (!authData.session) {
-        setFormError(
-          'Account created. This project requires email confirmation, so documents cannot be uploaded yet. Confirm your email, sign in, then submit the documents again. Recommended: turn off "Confirm email" in Supabase → Authentication → Providers → Email.'
-        );
-        return;
+        // Email confirmation enabled: no session means documents cannot be
+        // uploaded yet. Send the applicant to confirm email, then they sign
+        // in and this same screen completes the submission.
+        if (!authData.session) {
+          router.replace('/(auth)/register/pending?status=email_confirmation' as any);
+          return;
+        }
+        userId = authData.user.id;
       }
-
-      const userId = authData.user.id;
 
       // 2. Upload photo
       const photoPath = `${userId}/photo.jpg`;
@@ -147,7 +149,7 @@ export default function StudentRegisterScreen() {
 
       // Sign out — cannot login until approved
       await supabase.auth.signOut();
-      router.replace('/(auth)/pending' as any);
+      router.replace('/(auth)/register/pending' as any);
     } catch (err: any) {
       setFormError(friendlyDbError(err));
     } finally {

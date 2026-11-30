@@ -53,7 +53,8 @@ export default function LoginScreen() {
         return;
       }
 
-      // Check if tenant registration is approved
+      // Approval gate: a tenant account exists at signup but may only
+      // enter the app after the owner has approved the submitted details.
       if (authData.user) {
         const { data: profile } = await supabase
           .from('profiles')
@@ -74,23 +75,22 @@ export default function LoginScreen() {
         if (profile?.role === 'tenant') {
           const { data: reg } = await supabase
             .from('tenant_registrations')
-            .select('status')
+            .select('status, decision_reason')
             .eq('user_id', authData.user.id)
             .order('created_at', { ascending: false })
             .limit(1)
-            .single();
+            .maybeSingle();
 
           if (reg && reg.status !== 'approved') {
             await supabase.auth.signOut();
-            setLoginError(
-              reg.status === 'pending'
-                ? 'Your registration is pending approval. Please wait for warden review.'
-                : reg.status === 'rejected'
-                ? 'Your registration was rejected. Please check your email for details.'
-                : 'Your registration needs resubmission. Please contact the warden.'
-            );
+            router.replace({
+              pathname: '/(auth)/register/pending',
+              params: { status: reg.status, reason: reg?.decision_reason ?? '' },
+            } as any);
             return;
           }
+          // No registration yet: let them in so the app can send them back
+          // to finish the KYC submission (email-confirmation flow).
         }
       }
 

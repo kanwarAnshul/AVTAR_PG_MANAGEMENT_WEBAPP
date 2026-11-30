@@ -87,7 +87,7 @@ export default function TenantHomeScreen() {
             {profile?.full_name ?? tenant?.full_name ?? 'Tenant'}
           </Text>
         </View>
-        <NotificationBell count={unreadCount} onPress={() => {}} />
+        <NotificationBell count={unreadCount} onPress={() => router.push('/notifications')} />
       </View>
 
       <ScrollView

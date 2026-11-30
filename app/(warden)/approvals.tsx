@@ -76,47 +76,40 @@ export default function WardenApprovalsScreen() {
     mutationFn: async ({ regId, method }: { regId: string; method: 'digital' | 'manual' }) => {
       setActionLoading(true);
 
-      // 1. Get default property
-      const { data: prop } = await supabase.from('properties').select('id').limit(1).single();
-      const propertyId = selectedReg.property_id || prop?.id;
-
-      // 2. Update registration status
+      // Wardens verify documents and forward to the Super Admin. Only the
+      // owner can grant final approval and activate the login (migration 012).
       const { error: uError } = await supabase
         .from('tenant_registrations')
         .update({
-          status: 'approved',
           verification_method: method,
-          reviewer_id: user?.id,
-          reviewed_at: new Date().toISOString(),
+          decision_reason: `Verified by warden (${method}) — awaiting owner approval`,
         })
         .eq('id', regId);
-
       if (uError) throw uError;
 
-      // 3. Create active tenant record
-      const { error: tError } = await supabase
-        .from('tenants')
-        .upsert(
-          {
-            user_id: selectedReg.user_id,
-            registration_id: regId,
-            property_id: propertyId,
-            category: selectedReg.category,
-            full_name: selectedReg.full_name,
-            phone: selectedReg.phone,
-          },
-          { onConflict: 'user_id' }
+      const { data: owners } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('role', 'owner')
+        .eq('is_active', true);
+      if (owners?.length) {
+        await supabase.from('notifications').insert(
+          owners.map((o: any) => ({
+            user_id: o.id,
+            type: 'request_update',
+            title: 'Warden verified a registration',
+            body: `${selectedReg.full_name} was verified (${method}) and is waiting for your final approval.`,
+            data: { registration_id: regId },
+          }))
         );
+      }
 
-      if (tError) throw tError;
-
-      // 4. Audit Log
       await supabase.from('audit_events').insert({
         actor_id: user?.id,
-        action: `APPROVE_TENANT_${method.toUpperCase()}`,
+        action: `WARDEN_VERIFY_${method.toUpperCase()}`,
         table_name: 'tenant_registrations',
         record_id: regId,
-        new_data: { status: 'approved', verification_method: method },
+        new_data: { verification_method: method },
       });
     },
     onSuccess: () => {
@@ -124,7 +117,7 @@ export default function WardenApprovalsScreen() {
       setSelectedReg(null);
       queryClient.invalidateQueries({ queryKey: ['warden-registrations-queue'] });
       queryClient.invalidateQueries({ queryKey: ['warden-dashboard-stats'] });
-      Alert.alert('Approved!', 'Tenant registration has been verified and activated.');
+      Alert.alert('Verified', 'Documents verified and sent to the Super Admin for final approval.');
     },
     onError: (err: any) => {
       setActionLoading(false);
@@ -134,27 +127,38 @@ export default function WardenApprovalsScreen() {
 
   const rejectMutation = useMutation({
     mutationFn: async () => {
-      if (!rejectReason.trim()) throw new Error('Please provide a reason for rejection');
+      if (!rejectReason.trim()) throw new Error('Please provide a reason');
       setActionLoading(true);
 
-      const { error } = await supabase
+      const { error: uError } = await supabase
         .from('tenant_registrations')
-        .update({
-          status: 'rejected',
-          decision_reason: rejectReason.trim(),
-          reviewer_id: user?.id,
-          reviewed_at: new Date().toISOString(),
-        })
+        .update({ decision_reason: `Warden concern: ${rejectReason.trim()}` })
         .eq('id', selectedReg.id);
+      if (uError) throw uError;
 
-      if (error) throw error;
+      const { data: owners } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('role', 'owner')
+        .eq('is_active', true);
+      if (owners?.length) {
+        await supabase.from('notifications').insert(
+          owners.map((o: any) => ({
+            user_id: o.id,
+            type: 'request_update',
+            title: 'Warden flagged a registration',
+            body: `${selectedReg.full_name}: ${rejectReason.trim()} — please review before approval.`,
+            data: { registration_id: selectedReg.id },
+          }))
+        );
+      }
 
       await supabase.from('audit_events').insert({
         actor_id: user?.id,
-        action: 'REJECT_TENANT',
+        action: 'WARDEN_FLAG_REGISTRATION',
         table_name: 'tenant_registrations',
         record_id: selectedReg.id,
-        new_data: { status: 'rejected', reason: rejectReason.trim() },
+        new_data: { reason: rejectReason.trim() },
       });
     },
     onSuccess: () => {
@@ -164,7 +168,7 @@ export default function WardenApprovalsScreen() {
       setRejectReason('');
       queryClient.invalidateQueries({ queryKey: ['warden-registrations-queue'] });
       queryClient.invalidateQueries({ queryKey: ['warden-dashboard-stats'] });
-      Alert.alert('Registration Rejected', 'Reason logged and tenant notified.');
+      Alert.alert('Flagged for Owner', 'The Super Admin has been notified with your reason.');
     },
     onError: (err: any) => {
       setActionLoading(false);
@@ -343,21 +347,21 @@ export default function WardenApprovalsScreen() {
               {/* Action Buttons */}
               <View style={styles.approvalActions}>
                 <Button
-                  title="✅ Approve - Digital KYC Review"
+                  title="✅ Verify - Digital KYC"
                   variant="primary"
                   onPress={() => approveMutation.mutate({ regId: selectedReg.id, method: 'digital' })}
                   isLoading={actionLoading}
                   style={{ marginBottom: Spacing.sm }}
                 />
                 <Button
-                  title="👁️ Approve - Manual Verification"
+                  title="👁️ Verify - Manual"
                   variant="secondary"
                   onPress={() => approveMutation.mutate({ regId: selectedReg.id, method: 'manual' })}
                   isLoading={actionLoading}
                   style={{ marginBottom: Spacing.sm }}
                 />
                 <Button
-                  title="❌ Reject with Reason"
+                  title="⚠️ Flag for Owner"
                   variant="danger"
                   onPress={() => setRejectModalVisible(true)}
                   disabled={actionLoading}

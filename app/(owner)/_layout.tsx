@@ -27,6 +27,7 @@ export default function OwnerLayout() {
     approvals: '✅',
     reports: '📊',
     rooms: '🏠',
+    tenants: '👥',
     notices: '📢',
     activity: '👁️',
     settings: '⚙️',
@@ -62,6 +63,7 @@ export default function OwnerLayout() {
       <Tabs.Screen name="approvals" options={{ title: 'Approvals' }} />
       <Tabs.Screen name="reports" options={{ title: 'Reports' }} />
       <Tabs.Screen name="rooms" options={{ title: 'Rooms' }} />
+      <Tabs.Screen name="tenants" options={{ title: 'Tenants' }} />
       <Tabs.Screen name="notices" options={{ title: 'Notices' }} />
       <Tabs.Screen name="activity" options={{ title: 'Activity' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />

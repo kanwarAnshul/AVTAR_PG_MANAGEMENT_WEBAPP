@@ -123,7 +123,7 @@ export default function WardenHomeScreen() {
           <TouchableOpacity onPress={toggleTheme} style={styles.iconBtn}>
             <Text style={{ fontSize: 18 }}>{isDark ? '☀️' : '🌙'}</Text>
           </TouchableOpacity>
-          <NotificationBell count={unreadCount} onPress={() => {}} />
+          <NotificationBell count={unreadCount} onPress={() => router.push('/notifications')} />
         </View>
       </View>
 

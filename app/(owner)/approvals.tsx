@@ -14,8 +14,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../src/lib/supabase';
 import { Colors, Typography, Spacing, BorderRadius } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
-import { useAuthStore } from '../../src/stores/authStore';
 import { formatDate } from '../../src/utils/helpers';
+import { approveRegistration, rejectRegistration } from '../../src/services/messaging';
 import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
@@ -25,13 +25,16 @@ import { ScreenHeader, EmptyState, LoadingView, ConfirmDialog } from '../../src/
 export default function OwnerApprovalsScreen() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
-  const { user } = useAuthStore();
   const queryClient = useQueryClient();
 
   const [selectedReg, setSelectedReg] = useState<any>(null);
   const [decryptedPan, setDecryptedPan] = useState<string | null>(null);
   const [panError, setPanError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
+  const [regRejectTarget, setRegRejectTarget] = useState<any>(null);
+  const [regRejectReason, setRegRejectReason] = useState('');
+  const [regRejectError, setRegRejectError] = useState('');
 
   // Checkout requests (migration 010)
   const [checkoutToApprove, setCheckoutToApprove] = useState<any>(null);
@@ -53,8 +56,22 @@ export default function OwnerApprovalsScreen() {
     },
   });
 
+  const { data: properties = [] } = useQuery({
+    queryKey: ['owner-properties-list'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('properties')
+        .select('id, name')
+        .eq('is_active', true)
+        .order('created_at');
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
   const openReviewModal = async (reg: any) => {
     setSelectedReg(reg);
+    setSelectedPropertyId(reg.property_id ?? properties[0]?.id ?? null);
     setDecryptedPan(null);
     setPanError(null);
     if (reg.pan_encrypted) {
@@ -78,43 +95,9 @@ export default function OwnerApprovalsScreen() {
   const approveOwnerMutation = useMutation({
     mutationFn: async (regId: string) => {
       setActionLoading(true);
-
-      const { data: prop } = await supabase.from('properties').select('id').limit(1).single();
-      const propertyId = selectedReg.property_id || prop?.id;
-
-      // 1. Update registration
-      const { error: rError } = await supabase
-        .from('tenant_registrations')
-        .update({
-          status: 'approved',
-          reviewer_id: user?.id,
-          reviewed_at: new Date().toISOString(),
-          decision_reason: 'Approved by Owner (Super Admin Authority)',
-        })
-        .eq('id', regId);
-
-      if (rError) throw rError;
-
-      // 2. Activate formal tenant
-      await supabase.from('tenants').upsert(
-        {
-          user_id: selectedReg.user_id,
-          registration_id: regId,
-          property_id: propertyId,
-          category: selectedReg.category,
-          full_name: selectedReg.full_name,
-          phone: selectedReg.phone,
-        },
-        { onConflict: 'user_id' }
-      );
-
-      // 3. Audit
-      await supabase.from('audit_events').insert({
-        actor_id: user?.id,
-        action: 'OWNER_FINAL_APPROVE',
-        table_name: 'tenant_registrations',
-        record_id: regId,
-      });
+      // Server-side RPC: status, tenant record, activation, notification
+      // and audit are written atomically. A tenant can never self-approve.
+      return approveRegistration(regId, selectedPropertyId ?? undefined);
     },
     onSuccess: () => {
       setActionLoading(false);
@@ -126,6 +109,25 @@ export default function OwnerApprovalsScreen() {
     onError: (err: any) => {
       setActionLoading(false);
       Alert.alert('Error', err.message || 'Approval failed');
+    },
+  });
+
+  const rejectRegistrationMutation = useMutation({
+    mutationFn: async () => {
+      if (!regRejectTarget) return;
+      setActionLoading(true);
+      await rejectRegistration(regRejectTarget.id, regRejectReason.trim());
+    },
+    onSuccess: () => {
+      setActionLoading(false);
+      setRegRejectTarget(null);
+      setRegRejectReason('');
+      queryClient.invalidateQueries({ queryKey: ['owner-approvals-queue'] });
+      Alert.alert('Registration Rejected', 'The tenant has been notified with your reason.');
+    },
+    onError: (err: any) => {
+      setActionLoading(false);
+      Alert.alert('Could Not Reject', err?.message || 'Something went wrong.');
     },
   });
 
@@ -418,26 +420,56 @@ export default function OwnerApprovalsScreen() {
                     </View>
                     {!!panError && (
                       <Text style={[styles.iHint, { color: theme.textSecondary }]}>
-                        Run migration 009_pan_decrypt_and_realtime.sql to enable PAN decryption.
+                        Use Owner → Settings → PAN encryption to repair the key, then reopen this review.
                       </Text>
                     )}
                   </>
                 )}
               </View>
 
+              <Text style={[styles.iLabel, { color: theme.textSecondary, marginTop: Spacing.sm }]}>
+                ALLOT TO PROPERTY
+              </Text>
+              <ScrollView horizontal style={styles.propertyPicker}>
+                {properties.map((p: any) => (
+                  <TouchableOpacity
+                    key={p.id}
+                    onPress={() => setSelectedPropertyId(p.id)}
+                    style={[
+                      styles.propertyChip,
+                      { borderColor: selectedPropertyId === p.id ? theme.primary : theme.border },
+                      selectedPropertyId === p.id && { backgroundColor: theme.primary + '18' },
+                    ]}
+                  >
+                    <Text style={[styles.propertyChipText, { color: theme.text }]}>{p.name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
               <View style={styles.modalBtns}>
                 <Button
-                  title="Cancel"
+                  title="Reject"
                   variant="secondary"
-                  onPress={() => setSelectedReg(null)}
-                  style={{ flex: 1, marginRight: Spacing.sm }}
+                  onPress={() => {
+                    setRegRejectTarget(selectedReg);
+                    setRegRejectReason('');
+                    setRegRejectError('');
+                    setSelectedReg(null);
+                  }}
+                  style={{ flex: 1, marginRight: Spacing.xs }}
                 />
                 <Button
                   title="Approve & Activate"
                   variant="primary"
-                  onPress={() => approveOwnerMutation.mutate(selectedReg.id)}
+                  onPress={() => {
+                    if (!selectedPropertyId) {
+                      Alert.alert('Property required', 'Create a property in Owner → Rooms first.');
+                      return;
+                    }
+                    approveOwnerMutation.mutate(selectedReg.id);
+                  }}
                   isLoading={actionLoading}
-                  style={{ flex: 1 }}
+                  style={{ flex: 1.4 }}
                 />
               </View>
             </View>
@@ -520,6 +552,52 @@ export default function OwnerApprovalsScreen() {
           </View>
         )}
       </Modal>
+
+      {/* Registration rejection — mandatory reason */}
+      <Modal visible={!!regRejectTarget} transparent animationType="slide">
+        {regRejectTarget && (
+          <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
+            <View style={[styles.modalContent, { backgroundColor: theme.card }]}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>Reject Registration</Text>
+              <Text style={[styles.modalSub, { color: theme.textSecondary }]}>
+                {regRejectTarget.full_name} · {regRejectTarget.category?.toUpperCase()}
+              </Text>
+              <Input
+                label="Reason for rejection"
+                placeholder="Tell the tenant why this registration was not approved"
+                value={regRejectReason}
+                onChangeText={(v) => { setRegRejectReason(v); setRegRejectError(''); }}
+                error={regRejectError}
+                multiline
+                numberOfLines={3}
+                style={{ minHeight: 90, textAlignVertical: 'top' }}
+                required
+              />
+              <View style={styles.modalBtns}>
+                <Button
+                  title="Cancel"
+                  variant="secondary"
+                  onPress={() => setRegRejectTarget(null)}
+                  style={{ flex: 1, marginRight: Spacing.sm }}
+                />
+                <Button
+                  title="Reject Registration"
+                  variant="danger"
+                  onPress={() => {
+                    if (regRejectReason.trim().length < 3) {
+                      setRegRejectError('A rejection reason is required');
+                      return;
+                    }
+                    rejectRegistrationMutation.mutate();
+                  }}
+                  isLoading={actionLoading}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </View>
+          </View>
+        )}
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -560,4 +638,7 @@ const styles = StyleSheet.create({
   iVal: { fontFamily: Typography.fontFamily.medium, fontSize: Typography.size.xs, flex: 1, textAlign: 'right', marginLeft: Spacing.md },
   iHint: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.xs, marginTop: Spacing.xs, textAlign: 'right' },
   modalBtns: { flexDirection: 'row', marginTop: Spacing.sm },
+  propertyPicker: { flexDirection: 'row', marginTop: Spacing.xs, marginBottom: Spacing.sm },
+  propertyChip: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: BorderRadius.lg, borderWidth: 1, marginRight: Spacing.xs },
+  propertyChipText: { fontFamily: Typography.fontFamily.medium, fontSize: Typography.size.xs },
 });

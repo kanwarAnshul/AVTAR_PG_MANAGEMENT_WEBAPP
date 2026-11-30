@@ -15,6 +15,9 @@ import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
 import { ScreenHeader, ConfirmDialog } from '../../src/components/ui';
 import { ThemePicker } from '../../src/components/ThemePicker';
+import { Button } from '../../src/components/ui/Button';
+import { ensurePanKey, getPanKeyStatus } from '../../src/services/messaging';
+import { useQuery } from '@tanstack/react-query';
 
 export default function OwnerSettingsScreen() {
   const { isDark } = useThemeStore();
@@ -22,6 +25,28 @@ export default function OwnerSettingsScreen() {
   const { profile, signOut } = useAuthStore();
 
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
+  const [panBusy, setPanBusy] = useState(false);
+  const [panMessage, setPanMessage] = useState('');
+
+  const { data: panStatus, refetch: loadPanStatus } = useQuery({
+    queryKey: ['owner-pan-key-status'],
+    queryFn: getPanKeyStatus,
+    retry: false,
+  });
+
+  const repairPanKey = async () => {
+    setPanBusy(true);
+    setPanMessage('');
+    try {
+      await ensurePanKey();
+      await loadPanStatus();
+      setPanMessage('PAN encryption key is active. Employee PAN numbers can now be decrypted.');
+    } catch (err: any) {
+      setPanMessage(err?.message ?? 'PAN key repair failed.');
+    } finally {
+      setPanBusy(false);
+    }
+  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -88,6 +113,36 @@ export default function OwnerSettingsScreen() {
             <Text style={[styles.secLabel, { color: theme.text }]}>Password Recovery</Text>
             <Badge label="EMAIL ONLY" status="approved" size="sm" />
           </View>
+        </Card>
+
+        {/* PAN encryption key — self repair (migration 012) */}
+        <Card style={styles.card}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>🔐 PAN ENCRYPTION KEY</Text>
+          <View style={styles.secRow}>
+            <Text style={[styles.secLabel, { color: theme.text }]}>Key status</Text>
+            <Badge
+              label={panStatus?.exists ? `ACTIVE (${panStatus.length} chars)` : 'MISSING'}
+              status={panStatus?.exists ? 'approved' : 'rejected'}
+              size="sm"
+            />
+          </View>
+          <Text style={[styles.infoText, { color: theme.textSecondary }]}>
+            If an employee PAN cannot be decrypted with “PAN encryption key is missing 006”, tap repair. The key is
+            generated inside the database and is never shown to anyone.
+          </Text>
+          {!!panMessage && (
+            <Text style={[styles.infoText, { color: panStatus?.exists ? theme.text : theme.error }]}>
+              {panMessage}
+            </Text>
+          )}
+          <Button
+            title="Repair / Generate PAN Key"
+            variant="secondary"
+            size="sm"
+            onPress={repairPanKey}
+            isLoading={panBusy}
+            style={{ marginTop: Spacing.sm }}
+          />
         </Card>
 
         {/* Management shortcuts */}

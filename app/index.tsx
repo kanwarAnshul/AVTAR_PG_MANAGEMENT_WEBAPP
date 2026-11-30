@@ -6,14 +6,18 @@ import {
   fetchTerms,
   fetchTermsGateEnabled,
   fetchTermsUpdatedAt,
+  getRegistrationStatus,
 } from '../src/services/messaging';
+import { router } from 'expo-router';
 
 type GateState = 'idle' | 'checking' | 'allow' | 'required';
+type ApprovalState = 'idle' | 'checking' | 'allow' | 'pending';
 
 export default function Index() {
-  const { session, profile, isInitialized, configError } = useAuthStore();
+  const { session, profile, isInitialized, configError, signOut } = useAuthStore();
   const [safetyReady, setSafetyReady] = useState(false);
   const [gate, setGate] = useState<GateState>('idle');
+  const [approval, setApproval] = useState<ApprovalState>('idle');
 
   const sessionId = session?.user?.id ?? null;
   const profileId = profile?.id ?? null;
@@ -24,6 +28,56 @@ export default function Index() {
     const timer = setTimeout(() => setSafetyReady(true), 2500);
     return () => clearTimeout(timer);
   }, []);
+
+  // ── Owner approval gate (tenants only) ──────────────────────
+  // The profile row is created at signup, but a tenant may only enter
+  // the app once the owner has approved the submitted registration.
+  useEffect(() => {
+    let alive = true;
+    const check = async () => {
+      if (!sessionId || !profileId) return;
+      if (profileRole !== 'tenant') {
+        if (alive) setApproval('allow');
+        return;
+      }
+      if (alive) setApproval('checking');
+      try {
+        const status = await getRegistrationStatus();
+        if (!alive) return;
+        if (!status) {
+          // Account confirmed but KYC not submitted yet — finish registration.
+          const category = (session?.user?.user_metadata as any)?.category;
+          router.replace(
+            category === 'employee'
+              ? '/(auth)/register/employee'
+              : '/(auth)/register/student'
+          );
+          return;
+        }
+        if (status.status !== 'approved') {
+          setApproval('pending');
+          await signOut();
+          if (alive) {
+            router.replace({
+              pathname: '/(auth)/register/pending',
+              params: {
+                status: status.status,
+                reason: status.reason ?? '',
+              },
+            } as any);
+          }
+          return;
+        }
+        if (alive) setApproval('allow');
+      } catch {
+        // Never lock a tenant out because of a temporary network issue.
+        if (alive) setApproval('allow');
+      }
+    };
+    check();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, profileId, profileRole]);
 
   // ── Terms & Conditions gate (tenants only) ──────────────────
   // A tenant must accept the Terms once, and again whenever the owner
@@ -78,6 +132,9 @@ export default function Index() {
     return <LoadingView message="Loading your account..." />;
   }
 
+  if (approval === 'checking' || approval === 'pending') {
+    return <LoadingView message="Checking owner approval..." />;
+  }
   if (gate === 'checking') {
     return <LoadingView message="Checking Terms & Conditions..." />;
   }

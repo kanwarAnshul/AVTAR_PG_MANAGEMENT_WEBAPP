@@ -87,24 +87,26 @@ export default function EmployeeRegisterScreen() {
     setIsLoading(true);
     setFormError('');
     try {
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: data.email.toLowerCase().trim(),
-        password: data.password,
-        options: { data: { role: 'tenant', full_name: data.full_name, phone: data.phone } },
-      });
-      if (authError || !authData.user) throw authError ?? new Error('Signup failed');
+      const { data: sessionData } = await supabase.auth.getSession();
+      let uid = sessionData.session?.user?.id;
+      if (!uid) {
+        const { data: authData, error: authError } = await supabase.auth.signUp({
+          email: data.email.toLowerCase().trim(),
+          password: data.password,
+          options: {
+            data: { role: 'tenant', category: 'employee', full_name: data.full_name, phone: data.phone },
+          },
+        });
+        if (authError || !authData.user) throw authError ?? new Error('Signup failed');
 
-      // Document uploads need an authenticated session. When Supabase email
-      // confirmation is enabled, signUp() returns a user but NO session, and
-      // storage would reject the upload with an RLS error.
-      if (!authData.session) {
-        setFormError(
-          'Account created. This project requires email confirmation, so documents cannot be uploaded yet. Confirm your email, sign in, then submit the documents again. Recommended: turn off "Confirm email" in Supabase → Authentication → Providers → Email.'
-        );
-        return;
+        // No session = Supabase email confirmation is on. Confirm the email,
+        // sign in, and this screen will finish the KYC submission.
+        if (!authData.session) {
+          router.replace('/(auth)/register/pending?status=email_confirmation' as any);
+          return;
+        }
+        uid = authData.user.id;
       }
-
-      const uid = authData.user.id;
 
       await uploadFile('tenant_docs', `${uid}/photo.jpg`, photo as any);
       await uploadFile('tenant_docs', `${uid}/aadhaar_front.jpg`, aadhaarFront as any);
@@ -138,7 +140,7 @@ export default function EmployeeRegisterScreen() {
       if (regError) throw regError;
 
       await supabase.auth.signOut();
-      router.replace('/(auth)/pending' as any);
+      router.replace('/(auth)/register/pending' as any);
     } catch (err: any) {
       setFormError(friendlyDbError(err));
     } finally {

@@ -191,11 +191,21 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  v_self_resubmit boolean := (
+    NEW.status = 'pending'
+    AND OLD.status IN ('rejected', 'resubmission')
+    AND NEW.user_id = auth.uid()
+  );
 BEGIN
   IF TG_OP <> 'UPDATE' THEN RETURN NEW; END IF;
 
   -- Only staff may change who submitted a registration or its decision.
-  IF NOT (public.is_owner() OR public.is_warden()) AND (
+  -- The applicant's own resubmission RPC is the one allowed exception: it
+  -- clears the previous decision so the owner can review the new details.
+  IF NOT (public.is_owner() OR public.is_warden())
+     AND NOT v_self_resubmit
+     AND (
        NEW.user_id            IS DISTINCT FROM OLD.user_id OR
        NEW.property_id        IS DISTINCT FROM OLD.property_id OR
        NEW.status             IS DISTINCT FROM OLD.status OR
@@ -208,11 +218,7 @@ BEGIN
 
   -- Final approval is owner-only. Resubmission by the applicant is allowed.
   IF NEW.status IS DISTINCT FROM OLD.status THEN
-    IF public.is_owner() THEN
-      NULL;
-    ELSIF NEW.status = 'pending'
-          AND OLD.status IN ('rejected', 'resubmission')
-          AND NEW.user_id = auth.uid() THEN
+    IF public.is_owner() OR v_self_resubmit THEN
       NULL;
     ELSE
       RAISE EXCEPTION 'Only the Super Admin can approve a registration.';

@@ -121,6 +121,20 @@ export default function Index() {
     return <LoadingView message="Starting AVTAR PG..." />;
   }
 
+  // Approval/terms checks must stay ahead of the "no session" redirect.
+  // A pending tenant is signed out by the gate below; if the session check
+  // wins that render race, the user is bounced to Welcome instead of the
+  // exact "Pending your approval then you can login it" screen.
+  if (approval === 'checking' || approval === 'pending') {
+    return <LoadingView message="Checking owner approval..." />;
+  }
+  if (gate === 'checking') {
+    return <LoadingView message="Checking Terms & Conditions..." />;
+  }
+  if (gate === 'required') {
+    return <Redirect href="/(auth)/terms-accept" />;
+  }
+
   if (!session) return <Redirect href="/(auth)/welcome" />;
 
   // Real auth only: no session means welcome; role from live profile.
@@ -130,16 +144,6 @@ export default function Index() {
   // tenant is never routed past the terms gate on a slow start.
   if (session && !profile && !safetyReady) {
     return <LoadingView message="Loading your account..." />;
-  }
-
-  if (approval === 'checking' || approval === 'pending') {
-    return <LoadingView message="Checking owner approval..." />;
-  }
-  if (gate === 'checking') {
-    return <LoadingView message="Checking Terms & Conditions..." />;
-  }
-  if (gate === 'required') {
-    return <Redirect href="/(auth)/terms-accept" />;
   }
 
   // Role-based redirect

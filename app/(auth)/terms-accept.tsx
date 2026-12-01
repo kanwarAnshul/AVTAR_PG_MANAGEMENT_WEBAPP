@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -35,6 +35,16 @@ export default function TermsAcceptScreen() {
 
   const [scrolledToEnd, setScrolledToEnd] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [contentHeight, setContentHeight] = useState(0);
+  const viewportHeight = useRef(0);
+
+  // Short terms often fit on one screen, so onScroll never fires. In that
+  // case reading is already complete — unlock the agreement immediately.
+  const unlockIfFullyVisible = (content: number, viewport: number) => {
+    if (content > 0 && viewport > 0 && content <= viewport + 48) {
+      setScrolledToEnd(true);
+    }
+  };
 
   const { data: terms, isLoading } = useQuery({
     queryKey: ['terms-conditions'],
@@ -83,6 +93,14 @@ export default function TermsAcceptScreen() {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
+        onLayout={(e) => {
+          viewportHeight.current = e.nativeEvent.layout.height;
+          unlockIfFullyVisible(contentHeight, viewportHeight.current);
+        }}
+        onContentSizeChange={(_width, height) => {
+          setContentHeight(height);
+          unlockIfFullyVisible(height, viewportHeight.current);
+        }}
         onScroll={(e) => {
           const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
           if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 48) {

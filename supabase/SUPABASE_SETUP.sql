@@ -1,5 +1,5 @@
 -- ============================================================
--- AVTAR SINGH PG - SUPABASE SETUP (003 + 004 + 005 + 006 + 007 + 008 + 009 + 010 + 011 + 012)
+-- AVTAR SINGH PG - SUPABASE SETUP (003 + 004 + 005 + 006 + 007 + 008 + 009 + 010 + 011 + 012 + 013)
 -- Run this ONLY after migrations 001 and 002 are already applied.
 --
 -- HOW: Supabase Dashboard -> SQL Editor -> New query -> paste
@@ -3390,6 +3390,15 @@ WHERE NOT EXISTS (SELECT 1 FROM public.app_settings WHERE key = 'terms_condition
 INSERT INTO public.app_settings (key, value)
 SELECT 'privacy_policy', 'AVTAR PG Manager collects only the details needed to manage your tenancy: identity and KYC documents, contact numbers, room allotment, attendance/presence and payment records. Documents are stored in private storage and PAN numbers are encrypted at rest. Data is visible only to you, the owner and assigned wardens. We never sell personal data. You may request export or deletion through the PG office.'
 WHERE NOT EXISTS (SELECT 1 FROM public.app_settings WHERE key = 'privacy_policy');
+
+
+-- ============================================================
+-- AVTAR PG MANAGER — Migration 013: rooms.updated_at repair
+-- ============================================================
+ALTER TABLE public.rooms
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+UPDATE public.rooms SET updated_at = NOW() WHERE updated_at IS NULL;
 
 
 -- ============================================================

@@ -130,9 +130,9 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="(auth)" />
-            <Stack.Screen name="(tenant)" />
-            <Stack.Screen name="(warden)" />
-            <Stack.Screen name="(owner)" />
+            <Stack.Screen name="tenant" />
+            <Stack.Screen name="warden" />
+            <Stack.Screen name="owner" />
             <Stack.Screen name="reset-password" />
           </Stack>
         </QueryClientProvider>

@@ -145,12 +145,12 @@ export default function TenantHomeScreen() {
         {/* Quick Actions */}
         <View style={styles.quickActions}>
           {[
-            { icon: '💰', label: 'Pay Rent', onPress: () => router.push('/(tenant)/rent') },
-            { icon: '🛠️', label: 'Complaint', onPress: () => router.push('/(tenant)/complaints') },
-            { icon: '📋', label: 'Requests', onPress: () => router.push('/(tenant)/requests' as any) },
-            { icon: '👥', label: 'Presence', onPress: () => router.push('/(tenant)/presence' as any) },
-            { icon: '📢', label: 'Notices', onPress: () => router.push('/(tenant)/notices') },
-            { icon: '👤', label: 'Profile', onPress: () => router.push('/(tenant)/profile') },
+            { icon: '💰', label: 'Pay Rent', onPress: () => router.push('/tenant/rent') },
+            { icon: '🛠️', label: 'Complaint', onPress: () => router.push('/tenant/complaints') },
+            { icon: '📋', label: 'Requests', onPress: () => router.push('/tenant/requests' as any) },
+            { icon: '👥', label: 'Presence', onPress: () => router.push('/tenant/presence' as any) },
+            { icon: '📢', label: 'Notices', onPress: () => router.push('/tenant/notices') },
+            { icon: '👤', label: 'Profile', onPress: () => router.push('/tenant/profile') },
           ].map((action) => (
             <TouchableOpacity
               key={action.label}
@@ -174,7 +174,7 @@ export default function TenantHomeScreen() {
             {pendingInvoices.map((inv: any) => (
               <TouchableOpacity
                 key={inv.id}
-                onPress={() => router.push('/(tenant)/rent')}
+                onPress={() => router.push('/tenant/rent')}
                 style={[styles.dueItem, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}
               >
                 <View>
@@ -189,7 +189,7 @@ export default function TenantHomeScreen() {
                 </View>
               </TouchableOpacity>
             ))}
-            <TouchableOpacity onPress={() => router.push('/(tenant)/rent')}>
+            <TouchableOpacity onPress={() => router.push('/tenant/rent')}>
               <Text style={[styles.viewAll, { color: theme.primary }]}>View all invoices →</Text>
             </TouchableOpacity>
           </Card>
@@ -208,7 +208,7 @@ export default function TenantHomeScreen() {
                 <Badge label={c.status} size="sm" />
               </View>
             ))}
-            <TouchableOpacity onPress={() => router.push('/(tenant)/complaints')}>
+            <TouchableOpacity onPress={() => router.push('/tenant/complaints')}>
               <Text style={[styles.viewAll, { color: theme.primary }]}>View all →</Text>
             </TouchableOpacity>
           </Card>
@@ -229,7 +229,7 @@ export default function TenantHomeScreen() {
                 </View>
               </View>
             ))}
-            <TouchableOpacity onPress={() => router.push('/(tenant)/notices')}>
+            <TouchableOpacity onPress={() => router.push('/tenant/notices')}>
               <Text style={[styles.viewAll, { color: theme.primary }]}>View all →</Text>
             </TouchableOpacity>
           </Card>

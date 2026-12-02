@@ -187,7 +187,7 @@ export default function OwnerWardensScreen() {
       if (err.noProperty) {
         Alert.alert('Create a Property First', err.message, [
           { text: 'Later', style: 'cancel' },
-          { text: 'Create Property', onPress: () => router.push('/(owner)/rooms') },
+          { text: 'Create Property', onPress: () => router.push('/owner/rooms') },
         ]);
         return;
       }
@@ -227,7 +227,7 @@ export default function OwnerWardensScreen() {
               : 'Create a property first, then add wardens to manage it.'}
             action={{
               label: properties.length ? 'Add First Warden' : 'Create Property',
-              onPress: () => (properties.length ? setAddModalVisible(true) : router.push('/(owner)/rooms')),
+              onPress: () => (properties.length ? setAddModalVisible(true) : router.push('/owner/rooms')),
             }}
           />
         ) : (
@@ -332,7 +332,7 @@ export default function OwnerWardensScreen() {
                 ))}
               </ScrollView>
             ) : (
-              <TouchableOpacity onPress={() => router.push('/(owner)/rooms')}>
+              <TouchableOpacity onPress={() => router.push('/owner/rooms')}>
                 <Text style={[styles.linkText, { color: theme.primary }]}>
                   No property yet — tap here to create one
                 </Text>

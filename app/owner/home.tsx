@@ -161,7 +161,7 @@ export default function OwnerHomeScreen() {
               </Text>
               <View style={styles.rulesPromptBtns}>
                 <TouchableOpacity
-                  onPress={() => router.push('/(owner)/notices?type=rules' as any)}
+                  onPress={() => router.push('/owner/notices?type=rules' as any)}
                   style={styles.rulesPromptBtn}
                 >
                   <Text style={styles.rulesPromptBtnText}>Write Rules Now</Text>
@@ -212,7 +212,7 @@ export default function OwnerHomeScreen() {
         <View style={styles.kpiRow}>
           <TouchableOpacity
             style={[styles.kpiBox, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => router.push('/(owner)/approvals')}
+            onPress={() => router.push('/owner/approvals')}
           >
             <Text style={{ fontSize: 24 }}>⏳</Text>
             <Text style={[styles.kpiNum, { color: theme.accent }]}>{pendingApprovals}</Text>
@@ -221,7 +221,7 @@ export default function OwnerHomeScreen() {
 
           <TouchableOpacity
             style={[styles.kpiBox, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => router.push('/(owner)/reports')}
+            onPress={() => router.push('/owner/reports')}
           >
             <Text style={{ fontSize: 24 }}>🛏️</Text>
             <Text style={[styles.kpiNum, { color: theme.primary }]}>{occupiedBeds}/{totalBeds}</Text>
@@ -230,7 +230,7 @@ export default function OwnerHomeScreen() {
 
           <TouchableOpacity
             style={[styles.kpiBox, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => router.push('/(owner)/wardens')}
+            onPress={() => router.push('/owner/wardens')}
           >
             <Text style={{ fontSize: 24 }}>🛡️</Text>
             <Text style={[styles.kpiNum, { color: theme.success }]}>{totalTenants}</Text>
@@ -263,7 +263,7 @@ export default function OwnerHomeScreen() {
 
           <TouchableOpacity
             style={[styles.shortcutRow, { borderBottomColor: theme.border }]}
-            onPress={() => router.push('/(owner)/reports')}
+            onPress={() => router.push('/owner/reports')}
           >
             <Text style={{ fontSize: 20 }}>⚡</Text>
             <View style={{ flex: 1, marginLeft: Spacing.sm }}>
@@ -277,7 +277,7 @@ export default function OwnerHomeScreen() {
 
           <TouchableOpacity
             style={[styles.shortcutRow, { borderBottomColor: theme.border }]}
-            onPress={() => router.push('/(owner)/reports')}
+            onPress={() => router.push('/owner/reports')}
           >
             <Text style={{ fontSize: 20 }}>📥</Text>
             <View style={{ flex: 1, marginLeft: Spacing.sm }}>
@@ -291,7 +291,7 @@ export default function OwnerHomeScreen() {
 
           <TouchableOpacity
             style={[styles.shortcutRow, { borderBottomColor: theme.border }]}
-            onPress={() => router.push('/(owner)/wardens')}
+            onPress={() => router.push('/owner/wardens')}
           >
             <Text style={{ fontSize: 20 }}>🛡️</Text>
             <View style={{ flex: 1, marginLeft: Spacing.sm }}>
@@ -305,7 +305,7 @@ export default function OwnerHomeScreen() {
 
           <TouchableOpacity
             style={[styles.shortcutRow, { borderBottomColor: theme.border }]}
-            onPress={() => router.push('/(owner)/tenants')}
+            onPress={() => router.push('/owner/tenants')}
           >
             <Text style={{ fontSize: 20 }}>👥</Text>
             <View style={{ flex: 1, marginLeft: Spacing.sm }}>
@@ -319,7 +319,7 @@ export default function OwnerHomeScreen() {
 
           <TouchableOpacity
             style={[styles.shortcutRow, { borderBottomWidth: 0 }]}
-            onPress={() => router.push('/(owner)/emergency')}
+            onPress={() => router.push('/owner/emergency')}
           >
             <Text style={{ fontSize: 20 }}>🚨</Text>
             <View style={{ flex: 1, marginLeft: Spacing.sm }}>

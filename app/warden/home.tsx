@@ -135,7 +135,7 @@ export default function WardenHomeScreen() {
         <View style={styles.kpiGrid}>
           <TouchableOpacity
             style={[styles.kpiCard, { backgroundColor: isDark ? '#2A2415' : '#FBF0D6', borderColor: isDark ? '#4A4220' : '#EBD9A8' }]}
-            onPress={() => router.push('/(warden)/approvals')}
+            onPress={() => router.push('/warden/approvals')}
           >
             <Text style={[styles.kpiValue, { color: isDark ? '#E8A33D' : '#8A6111' }]}>{pendingCount}</Text>
             <Text style={[styles.kpiLabel, { color: isDark ? '#E8A33D' : '#8A6111' }]}>Pending KYC</Text>
@@ -144,7 +144,7 @@ export default function WardenHomeScreen() {
 
           <TouchableOpacity
             style={[styles.kpiCard, { backgroundColor: isDark ? '#1E2417' : '#E8EDD4', borderColor: isDark ? '#3A4430' : '#C7D69B' }]}
-            onPress={() => router.push('/(warden)/beds')}
+            onPress={() => router.push('/warden/beds')}
           >
             <Text style={[styles.kpiValue, { color: isDark ? '#A8BC6B' : '#3F4C1C' }]}>
               {occupiedBeds}/{totalBeds}
@@ -155,7 +155,7 @@ export default function WardenHomeScreen() {
 
           <TouchableOpacity
             style={[styles.kpiCard, { backgroundColor: isDark ? '#2A1B19' : '#FBE3E1', borderColor: isDark ? '#4A2C28' : '#F3C9C4' }]}
-            onPress={() => router.push('/(warden)/dues')}
+            onPress={() => router.push('/warden/dues')}
           >
             <Text style={[styles.kpiValue, { color: isDark ? '#E07066' : '#9B2C22' }]}>
               {formatCurrency(totalDuesPaise, true)}
@@ -166,7 +166,7 @@ export default function WardenHomeScreen() {
 
           <TouchableOpacity
             style={[styles.kpiCard, { backgroundColor: isDark ? '#1E2A1C' : '#E4F0DC', borderColor: isDark ? '#33472F' : '#C6DFB8' }]}
-            onPress={() => router.push('/(warden)/complaints')}
+            onPress={() => router.push('/warden/complaints')}
           >
             <Text style={[styles.kpiValue, { color: isDark ? '#7FB85C' : '#3D6B2A' }]}>{openComplaints}</Text>
             <Text style={[styles.kpiLabel, { color: isDark ? '#7FB85C' : '#3D6B2A' }]}>Active Tickets</Text>
@@ -194,7 +194,7 @@ export default function WardenHomeScreen() {
 
           <TouchableOpacity
             style={[styles.actionRow, { borderBottomColor: theme.border }]}
-            onPress={() => router.push('/(warden)/approvals')}
+            onPress={() => router.push('/warden/approvals')}
           >
             <View style={[styles.actionIconBox, { backgroundColor: isDark ? '#2A3122' : '#EFF1E6' }]}>
               <Text style={{ fontSize: 20 }}>📋</Text>
@@ -210,7 +210,7 @@ export default function WardenHomeScreen() {
 
           <TouchableOpacity
             style={[styles.actionRow, { borderBottomColor: theme.border }]}
-            onPress={() => router.push('/(warden)/beds')}
+            onPress={() => router.push('/warden/beds')}
           >
             <View style={[styles.actionIconBox, { backgroundColor: isDark ? '#2A3122' : '#EFF1E6' }]}>
               <Text style={{ fontSize: 20 }}>🛏️</Text>
@@ -226,7 +226,7 @@ export default function WardenHomeScreen() {
 
           <TouchableOpacity
             style={[styles.actionRow, { borderBottomColor: theme.border }]}
-            onPress={() => router.push('/(warden)/dues')}
+            onPress={() => router.push('/warden/dues')}
           >
             <View style={[styles.actionIconBox, { backgroundColor: isDark ? '#2A3122' : '#EFF1E6' }]}>
               <Text style={{ fontSize: 20 }}>💵</Text>

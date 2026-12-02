@@ -4,6 +4,28 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/home", "destination": "/", "permanent": false },
+    { "source": "/approvals", "destination": "/", "permanent": false },
+    { "source": "/reports", "destination": "/", "permanent": false },
+    { "source": "/rooms", "destination": "/", "permanent": false },
+    { "source": "/tenants", "destination": "/", "permanent": false },
+    { "source": "/activity", "destination": "/", "permanent": false },
+    { "source": "/emergency", "destination": "/", "permanent": false },
+    { "source": "/former-tenants", "destination": "/", "permanent": false },
+    { "source": "/privacy", "destination": "/", "permanent": false },
+    { "source": "/terms", "destination": "/", "permanent": false },
+    { "source": "/wardens", "destination": "/", "permanent": false },
+    { "source": "/settings", "destination": "/", "permanent": false },
+    { "source": "/profile", "destination": "/", "permanent": false },
+    { "source": "/notices", "destination": "/", "permanent": false },
+    { "source": "/beds", "destination": "/", "permanent": false },
+    { "source": "/dues", "destination": "/", "permanent": false },
+    { "source": "/complaints", "destination": "/", "permanent": false },
+    { "source": "/requests", "destination": "/", "permanent": false },
+    { "source": "/presence", "destination": "/", "permanent": false },
+    { "source": "/rent", "destination": "/", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/sw.js",

@@ -6,6 +6,9 @@ import { useNotificationStore } from '../../src/stores/notificationStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useEffect } from 'react';
 
+// Deep links into the warden tabs should keep Home underneath.
+export const unstable_settings = { anchor: 'home' };
+
 export default function WardenLayout() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
@@ -22,7 +25,7 @@ export default function WardenLayout() {
   }, [user?.id]);
 
   const TAB_ICONS: Record<string, string> = {
-    index: '🏠',
+    home: '🏠',
     approvals: '✅',
     beds: '🛏️',
     dues: '💰',
@@ -57,7 +60,7 @@ export default function WardenLayout() {
         ),
       })}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="home" options={{ title: 'Home' }} />
       <Tabs.Screen name="approvals" options={{ title: 'Approvals' }} />
       <Tabs.Screen name="beds" options={{ title: 'Beds' }} />
       <Tabs.Screen name="dues" options={{ title: 'Dues' }} />

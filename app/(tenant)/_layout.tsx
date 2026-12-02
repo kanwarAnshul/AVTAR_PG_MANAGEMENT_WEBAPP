@@ -6,6 +6,9 @@ import { useNotificationStore } from '../../src/stores/notificationStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useEffect } from 'react';
 
+// Deep links into the tenant tabs should keep Home underneath.
+export const unstable_settings = { anchor: 'home' };
+
 export default function TenantLayout() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
@@ -22,7 +25,7 @@ export default function TenantLayout() {
   }, [user?.id]);
 
   const TAB_ICON: Record<string, { active: string; inactive: string; label: string }> = {
-    index:      { active: '🏠', inactive: '🏠', label: 'Home' },
+    home:       { active: '🏠', inactive: '🏠', label: 'Home' },
     rent:       { active: '💰', inactive: '💰', label: 'Rent' },
     complaints: { active: '🛠️', inactive: '🛠️', label: 'Complaints' },
     requests:   { active: '📋', inactive: '📋', label: 'Requests' },
@@ -55,7 +58,7 @@ export default function TenantLayout() {
         ),
       })}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="home" options={{ title: 'Home' }} />
       <Tabs.Screen name="rent" options={{ title: 'Rent' }} />
       <Tabs.Screen name="complaints" options={{ title: 'Complaints' }} />
       <Tabs.Screen name="requests" options={{ title: 'Requests' }} />

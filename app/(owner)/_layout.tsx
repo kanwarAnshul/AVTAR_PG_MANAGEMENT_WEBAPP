@@ -6,6 +6,9 @@ import { useNotificationStore } from '../../src/stores/notificationStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useEffect } from 'react';
 
+// Deep links into the owner tabs should keep Home underneath.
+export const unstable_settings = { anchor: 'home' };
+
 export default function OwnerLayout() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
@@ -22,7 +25,7 @@ export default function OwnerLayout() {
   }, [user?.id]);
 
   const TAB_ICONS: Record<string, string> = {
-    index: '👑',
+    home: '👑',
     wardens: '🛡️',
     approvals: '✅',
     reports: '📊',
@@ -58,7 +61,7 @@ export default function OwnerLayout() {
         ),
       })}
     >
-      <Tabs.Screen name="index" options={{ title: 'Overview' }} />
+      <Tabs.Screen name="home" options={{ title: 'Overview' }} />
       <Tabs.Screen name="wardens" options={{ title: 'Wardens' }} />
       <Tabs.Screen name="approvals" options={{ title: 'Approvals' }} />
       <Tabs.Screen name="reports" options={{ title: 'Reports' }} />
@@ -67,11 +70,25 @@ export default function OwnerLayout() {
       <Tabs.Screen name="notices" options={{ title: 'Notices' }} />
       <Tabs.Screen name="activity" options={{ title: 'Activity' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
-      {/* Shortcut-only screens: reachable by router.push but hidden from the tab bar. */}
-      <Tabs.Screen name="emergency" options={{ title: 'Emergency Alerts', href: null }} />
-      <Tabs.Screen name="former-tenants" options={{ title: 'Former Tenants', href: null }} />
-      <Tabs.Screen name="privacy" options={{ title: 'Privacy Policy', href: null }} />
-      <Tabs.Screen name="terms" options={{ title: 'Terms & Conditions', href: null }} />
+      {/* Shortcut-only screens: registered in the tab navigator so router.push works,
+          but visually removed from the tab bar. `href: null` is not used because
+          Expo Router SDK 58 redirects hidden tab routes back to the first tab. */}
+      <Tabs.Screen
+        name="emergency"
+        options={{ title: 'Emergency Alerts', tabBarItemStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="former-tenants"
+        options={{ title: 'Former Tenants', tabBarItemStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="privacy"
+        options={{ title: 'Privacy Policy', tabBarItemStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="terms"
+        options={{ title: 'Terms & Conditions', tabBarItemStyle: { display: 'none' } }}
+      />
       <Tabs.Screen
         name="profile"
         options={{

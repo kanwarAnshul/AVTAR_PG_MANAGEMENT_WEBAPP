@@ -148,8 +148,8 @@ export default function Index() {
 
   // Role-based redirect
   switch (profile?.role) {
-    case 'owner':  return <Redirect href="/(owner)" />;
-    case 'warden': return <Redirect href="/(warden)" />;
-    default:       return <Redirect href="/(tenant)" />;
+    case 'owner':  return <Redirect href="/(owner)/home" />;
+    case 'warden': return <Redirect href="/(warden)/home" />;
+    default:       return <Redirect href="/(tenant)/home" />;
   }
 }

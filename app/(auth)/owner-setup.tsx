@@ -72,7 +72,7 @@ export default function OwnerSetupScreen() {
 
     // Already an owner (e.g. returning after email confirmation) → just enter.
     if (useAuthStore.getState().role === 'owner') {
-      router.replace('/(owner)');
+      router.replace('/(owner)/home');
       return true;
     }
 
@@ -95,7 +95,7 @@ export default function OwnerSetupScreen() {
       return false;
     }
 
-    router.replace('/(owner)');
+    router.replace('/(owner)/home');
     return true;
   };
 

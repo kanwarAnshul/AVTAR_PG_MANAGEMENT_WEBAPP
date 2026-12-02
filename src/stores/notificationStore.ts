@@ -14,6 +14,12 @@ interface NotificationState {
   subscribeToNotifications: (userId: string) => () => void;
 }
 
+// Every component that listens (role layout + notifications screen) needs its
+// own realtime channel. Supabase reuses a channel by topic, and calling `.on()`
+// after that channel has been subscribed throws, so give each subscription a
+// unique topic instead of sharing one name.
+let subscriptionSeq = 0;
+
 export const useNotificationStore = create<NotificationState>((set, get) => ({
   notifications: [],
   unreadCount: 0,
@@ -92,7 +98,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     };
 
     const channel = supabase
-      .channel(`notifications:${userId}`)
+      .channel(`notifications:${userId}:${++subscriptionSeq}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },

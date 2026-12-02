@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { Text } from 'react-native';
 import { Colors, Typography } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
@@ -12,7 +12,7 @@ export const unstable_settings = { anchor: 'home' };
 export default function WardenLayout() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
-  const { user } = useAuthStore();
+  const { user, role } = useAuthStore();
   const { unreadCount, fetchNotifications, subscribeToNotifications } = useNotificationStore();
 
   useEffect(() => {
@@ -35,6 +35,11 @@ export default function WardenLayout() {
     notices: '📢',
     profile: '👤',
   };
+
+  // Only wardens belong in /warden. Owners and tenants get routed by role.
+  if (role && role !== 'warden') {
+    return <Redirect href="/" />;
+  }
 
   return (
     <Tabs

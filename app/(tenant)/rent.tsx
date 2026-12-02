@@ -16,7 +16,7 @@ import { generateAndShareReceipt } from '../../src/services/receipt';
 import { Colors, Typography, Spacing, BorderRadius, PAYMENT_MODES } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
 import { useAuthStore } from '../../src/stores/authStore';
-import { formatCurrency, formatDate, getBillingPeriodLabel, generateReceiptNo, canChangeDueDay, dueDayOptions, buildDueDate, friendlyDbError } from '../../src/utils/helpers';
+import { formatCurrency, formatDate, getBillingPeriodLabel, generateReceiptNo, canChangeDueDay, dueDayOptions, buildDueDate, friendlyDbError, ordinal } from '../../src/utils/helpers';
 import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
@@ -99,7 +99,7 @@ export default function TenantRentScreen() {
       }
       setDueDay(day);
       queryClient.invalidateQueries({ queryKey: ['tenant-rent-data'] });
-      Alert.alert('Due Date Updated', `Your rent will now be due on the ${day}th every month.`);
+      Alert.alert('Due Date Updated', `Your rent will now be due on the ${ordinal(day)} every month.`);
     } catch (err: any) {
       Alert.alert('Update Failed', err?.message ?? 'Could not update due date');
     } finally {
@@ -233,7 +233,7 @@ export default function TenantRentScreen() {
         <Card style={styles.dueDayCard}>
           <Text style={[styles.sectionHeading, { color: theme.text }]}>📅 YOUR RENT DUE DATE</Text>
           <Text style={[styles.dueDayText, { color: theme.textSecondary }]}>
-            Due on the <Text style={{ color: theme.text, fontFamily: Typography.fontFamily.bold }}>{dueDay ?? '—'}th</Text> every month
+            Due on the <Text style={{ color: theme.text, fontFamily: Typography.fontFamily.bold }}>{dueDay ? ordinal(dueDay) : '—'}</Text> every month
             {' '}(set to your room allocation date).
           </Text>
           {canChangeDueDay() ? (
@@ -254,7 +254,7 @@ export default function TenantRentScreen() {
                     ]}
                   >
                     <Text style={{ color: dueDay === day ? '#FFF' : theme.text, fontFamily: Typography.fontFamily.semiBold, fontSize: 12 }}>
-                      {day}th
+                      {ordinal(day)}
                     </Text>
                   </TouchableOpacity>
                 ))}

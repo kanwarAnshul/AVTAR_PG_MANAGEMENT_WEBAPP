@@ -62,6 +62,18 @@ export const canChangeDueDay = (now: Date = new Date()): boolean =>
 export const dueDayOptions = (): number[] =>
   Array.from({ length: 28 }, (_, i) => i + 1);
 
+/** 1 → 1st, 2 → 2nd, 3 → 3rd, 11 → 11th, 22 → 22nd. */
+export const ordinal = (day: number): string => {
+  const mod100 = day % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${day}th`;
+  switch (day % 10) {
+    case 1: return `${day}st`;
+    case 2: return `${day}nd`;
+    case 3: return `${day}rd`;
+    default: return `${day}th`;
+  }
+};
+
 /** Build a due-date YYYY-MM-DD for a billing period given a due day. */
 export const buildDueDate = (billingPeriod: string, dueDay: number): string => {
   const [year, month] = billingPeriod.split('-').map(Number);

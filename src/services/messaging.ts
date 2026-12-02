@@ -79,6 +79,17 @@ export const sendDueReminders = async (propertyId?: string, now: Date = new Date
     for (const inv of data as any[]) {
       const userId = inv.tenants?.user_id ?? inv.tenant?.user_id;
       if (!userId) continue;
+
+      // Reminders run on every sign-in/foreground. Only send once per invoice.
+      const { data: existing } = await supabase
+        .from('notifications')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('type', 'rent_due')
+        .contains('data', { invoice_id: inv.id })
+        .limit(1);
+      if (existing && existing.length > 0) continue;
+
       const ok = await sendNotification({
         userId,
         type: 'rent_due',

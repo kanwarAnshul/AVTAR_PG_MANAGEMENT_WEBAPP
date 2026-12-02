@@ -67,6 +67,11 @@ export default function OwnerLayout() {
       <Tabs.Screen name="notices" options={{ title: 'Notices' }} />
       <Tabs.Screen name="activity" options={{ title: 'Activity' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+      {/* Shortcut-only screens: reachable by router.push but hidden from the tab bar. */}
+      <Tabs.Screen name="emergency" options={{ title: 'Emergency Alerts', href: null }} />
+      <Tabs.Screen name="former-tenants" options={{ title: 'Former Tenants', href: null }} />
+      <Tabs.Screen name="privacy" options={{ title: 'Privacy Policy', href: null }} />
+      <Tabs.Screen name="terms" options={{ title: 'Terms & Conditions', href: null }} />
       <Tabs.Screen
         name="profile"
         options={{

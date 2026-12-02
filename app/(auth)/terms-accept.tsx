@@ -35,7 +35,10 @@ export default function TermsAcceptScreen() {
 
   const [scrolledToEnd, setScrolledToEnd] = useState(false);
   const [agreed, setAgreed] = useState(false);
-  const [contentHeight, setContentHeight] = useState(0);
+  // Use refs for both measurements: on web, onContentSizeChange can fire
+  // before onLayout (or vice versa). Reading either value from state here
+  // would use a stale zero and leave a short document permanently locked.
+  const contentHeight = useRef(0);
   const viewportHeight = useRef(0);
 
   // Short terms often fit on one screen, so onScroll never fires. In that
@@ -78,10 +81,13 @@ export default function TermsAcceptScreen() {
   // Show a plain Continue button instead of redirecting, so a flaky fetch
   // can never bounce the user between two screens.
   const noTerms = !isLoading && terms !== undefined && !terms.trim();
+  // A short policy is fully visible without scrolling; treat it as read.
+  const shortTerms = !isLoading && !!terms && terms.trim().length > 0 && terms.trim().length < 900;
 
   if (isLoading) return <LoadingView message="Loading Terms & Conditions..." />;
 
-  const canAccept = agreed && scrolledToEnd && !acceptMutation.isPending;
+  const hasReadTerms = scrolledToEnd || shortTerms || noTerms;
+  const canAccept = agreed && hasReadTerms && !acceptMutation.isPending;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
@@ -95,10 +101,10 @@ export default function TermsAcceptScreen() {
         contentContainerStyle={styles.scrollContent}
         onLayout={(e) => {
           viewportHeight.current = e.nativeEvent.layout.height;
-          unlockIfFullyVisible(contentHeight, viewportHeight.current);
+          unlockIfFullyVisible(contentHeight.current, viewportHeight.current);
         }}
         onContentSizeChange={(_width, height) => {
-          setContentHeight(height);
+          contentHeight.current = height;
           unlockIfFullyVisible(height, viewportHeight.current);
         }}
         onScroll={(e) => {
@@ -116,7 +122,7 @@ export default function TermsAcceptScreen() {
               : terms}
           </Text>
         </View>
-        {!scrolledToEnd && !noTerms && (
+        {!hasReadTerms && !noTerms && (
           <Text style={[styles.hint, { color: theme.textSecondary }]}>
             ↓ Scroll to the end to enable the agreement box
           </Text>
@@ -131,7 +137,7 @@ export default function TermsAcceptScreen() {
             <TouchableOpacity
               style={styles.checkRow}
               onPress={() => setAgreed((v) => !v)}
-              disabled={!scrolledToEnd}
+              disabled={!hasReadTerms}
             >
               <View
                 style={[
@@ -139,7 +145,7 @@ export default function TermsAcceptScreen() {
                   {
                     borderColor: agreed ? theme.primary : theme.border,
                     backgroundColor: agreed ? theme.primary : 'transparent',
-                    opacity: scrolledToEnd ? 1 : 0.5,
+                    opacity: hasReadTerms ? 1 : 0.5,
                   },
                 ]}
               >

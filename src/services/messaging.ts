@@ -66,7 +66,7 @@ export const sendDueReminders = async (propertyId?: string, now: Date = new Date
 
     let query = supabase
       .from('invoices')
-      .select('id, tenant_id, balance_due, due_date, tenants:user_id')
+      .select('id, tenant_id, balance_due, due_date, tenants(user_id)')
       .in('status', ['sent', 'partial', 'overdue'])
       .lte('due_date', horizon)
       .gte('due_date', today);

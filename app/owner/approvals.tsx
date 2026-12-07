@@ -7,11 +7,14 @@ import {
   TouchableOpacity,
   RefreshControl,
   Modal,
-  Alert,
+  Image,
+  ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '../../src/lib/supabase';
+import { supabase, getSignedUrl } from '../../src/lib/supabase';
 import { Colors, Typography, Spacing, BorderRadius } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
 import { formatDate } from '../../src/utils/helpers';
@@ -22,16 +25,35 @@ import { Button } from '../../src/components/ui/Button';
 import { Input } from '../../src/components/ui/Input';
 import { ScreenHeader, EmptyState, LoadingView, ConfirmDialog } from '../../src/components/ui';
 
+type Banner = { type: 'success' | 'error'; text: string } | null;
+
+// Alert.alert() is a no-op on react-native-web, which made approval
+// errors look like the button "did nothing". Every result is shown
+// inside the screen instead.
+const DetailRow = ({ label, value, theme }: { label: string; value: any; theme: any }) => (
+  <View style={styles.detailRow}>
+    <Text style={[styles.dLabel, { color: theme.textSecondary }]}>{label}</Text>
+    <Text style={[styles.dVal, { color: theme.text }]}>
+      {value === null || value === undefined || value === '' ? '—' : String(value)}
+    </Text>
+  </View>
+);
+
 export default function OwnerApprovalsScreen() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
   const queryClient = useQueryClient();
 
   const [selectedReg, setSelectedReg] = useState<any>(null);
+  const [docUrls, setDocUrls] = useState<Record<string, string>>({});
+  const [docErrors, setDocErrors] = useState<string[]>([]);
+  const [docsLoading, setDocsLoading] = useState(false);
   const [decryptedPan, setDecryptedPan] = useState<string | null>(null);
   const [panError, setPanError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState('');
+  const [banner, setBanner] = useState<Banner>(null);
   const [regRejectTarget, setRegRejectTarget] = useState<any>(null);
   const [regRejectReason, setRegRejectReason] = useState('');
   const [regRejectError, setRegRejectError] = useState('');
@@ -56,7 +78,7 @@ export default function OwnerApprovalsScreen() {
     },
   });
 
-  const { data: properties = [] } = useQuery({
+  const { data: properties = [], refetch: refetchProperties } = useQuery({
     queryKey: ['owner-properties-list'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -69,46 +91,136 @@ export default function OwnerApprovalsScreen() {
     },
   });
 
-  const openReviewModal = async (reg: any) => {
+  const loadDocuments = async (reg: any) => {
+    setDocsLoading(true);
+    setDocUrls({});
+    setDocErrors([]);
+
+    const urls: Record<string, string> = {};
+    const errors: string[] = [];
+    const docs: [string, string | null, string][] = [
+      ['photo', reg.photo_url, 'Passport photo'],
+      ['addressProof', reg.address_proof_url, 'Address proof'],
+      ['aadhaarFront', reg.aadhaar_front_url, 'Aadhaar front'],
+      ['aadhaarBack', reg.aadhaar_back_url, 'Aadhaar back'],
+    ];
+
+    await Promise.all(
+      docs.map(async ([key, path, label]) => {
+        if (!path) return;
+        try {
+          const url = await getSignedUrl('tenant_docs', path, 300);
+          if (url) urls[key] = url;
+          else errors.push(`${label}: empty secure link`);
+        } catch (err: any) {
+          errors.push(`${label}: ${err?.message ?? 'could not load'}`);
+        }
+      })
+    );
+
+    setDocUrls(urls);
+    setDocErrors(errors);
+    setDocsLoading(false);
+  };
+
+  const handleOpenReview = async (reg: any) => {
+    // Show whatever the list already has immediately, then refresh the
+    // row so the owner always reviews the latest warden notes/KYC state.
     setSelectedReg(reg);
-    setSelectedPropertyId(reg.property_id ?? properties[0]?.id ?? null);
+    setReviewError('');
     setDecryptedPan(null);
     setPanError(null);
+    setDocUrls({});
+    setDocErrors([]);
+
+    // Refresh the property list first: the owner may have created their
+    // first property after the tenant registered, and approving needs one.
+    let availableProperties = properties;
+    try {
+      const freshProperties = await refetchProperties();
+      if (freshProperties.data) availableProperties = freshProperties.data;
+    } catch {
+      // Cached list is still usable.
+    }
+
+    const usableProperty =
+      reg.property_id && availableProperties.some((p: any) => p.id === reg.property_id)
+        ? reg.property_id
+        : availableProperties[0]?.id ?? null;
+    setSelectedPropertyId(usableProperty);
+
+    loadDocuments(reg);
+
     if (reg.pan_encrypted) {
       try {
-        const { data: pan, error } = await supabase.rpc('decrypt_pan', {
+        const { data, error } = await supabase.rpc('decrypt_pan', {
           encrypted_pan: reg.pan_encrypted,
         });
-        if (error || !pan) {
-          // Never fall back to printing the ciphertext - it is a
-          // meaningless base64 blob and looks like a bug to the owner.
-          setPanError('PAN could not be decrypted (decryption unavailable).');
+        if (error || !data) {
+          setPanError(
+            error?.message ||
+              'PAN could not be decrypted. Open Owner → Settings → PAN encryption to repair the key, then reopen this review.'
+          );
         } else {
-          setDecryptedPan(pan);
+          setDecryptedPan(String(data));
         }
-      } catch {
-        setPanError('PAN could not be decrypted (decryption unavailable).');
+      } catch (err: any) {
+        setPanError(
+          err?.message ||
+            'PAN could not be decrypted. Open Owner → Settings → PAN encryption to repair the key, then reopen this review.'
+        );
       }
+    }
+
+    try {
+      const { data: fresh } = await supabase
+        .from('tenant_registrations')
+        .select('*')
+        .eq('id', reg.id)
+        .maybeSingle();
+      if (fresh) setSelectedReg(fresh);
+    } catch {
+      // The list row is enough if the refresh fails.
     }
   };
 
+  const closeReview = () => {
+    if (actionLoading) return;
+    setSelectedReg(null);
+    setReviewError('');
+    setDocUrls({});
+    setDocErrors([]);
+  };
+
   const approveOwnerMutation = useMutation({
-    mutationFn: async (regId: string) => {
+    mutationFn: async ({ regId, propertyId }: { regId: string; propertyId: string }) => {
       setActionLoading(true);
+      setReviewError('');
       // Server-side RPC: status, tenant record, activation, notification
       // and audit are written atomically. A tenant can never self-approve.
-      return approveRegistration(regId, selectedPropertyId ?? undefined);
+      return approveRegistration(regId, propertyId);
     },
-    onSuccess: () => {
+    onSuccess: (_tenantId, vars) => {
+      const approvedName =
+        queue.find((r: any) => r.id === vars.regId)?.full_name ?? selectedReg?.full_name ?? 'Tenant';
       setActionLoading(false);
       setSelectedReg(null);
+      setBanner({
+        type: 'success',
+        text: `${approvedName} approved. Login is active and their notification has been sent.`,
+      });
       queryClient.invalidateQueries({ queryKey: ['owner-approvals-queue'] });
       queryClient.invalidateQueries({ queryKey: ['owner-overall-stats'] });
-      Alert.alert('Final Approval Granted', 'Tenant login is activated immediately.');
+      queryClient.invalidateQueries({ queryKey: ['owner-tenant-directory'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-tenants'] });
+      queryClient.invalidateQueries({ queryKey: ['warden-registrations-queue'] });
+      refetch();
     },
-    onError: (err: any) => {
+    onError: (err: any, vars) => {
       setActionLoading(false);
-      Alert.alert('Error', err.message || 'Approval failed');
+      setReviewError(
+        `${err?.message || 'Approval failed.'}\nRegistration: ${vars?.regId ?? 'unknown'}`
+      );
     },
   });
 
@@ -119,15 +231,21 @@ export default function OwnerApprovalsScreen() {
       await rejectRegistration(regRejectTarget.id, regRejectReason.trim());
     },
     onSuccess: () => {
+      const rejectedName = regRejectTarget?.full_name ?? 'Tenant';
       setActionLoading(false);
       setRegRejectTarget(null);
       setRegRejectReason('');
+      setBanner({
+        type: 'success',
+        text: `${rejectedName}'s registration was rejected and the reason was sent to them.`,
+      });
       queryClient.invalidateQueries({ queryKey: ['owner-approvals-queue'] });
-      Alert.alert('Registration Rejected', 'The tenant has been notified with your reason.');
+      queryClient.invalidateQueries({ queryKey: ['owner-overall-stats'] });
+      refetch();
     },
     onError: (err: any) => {
       setActionLoading(false);
-      Alert.alert('Could Not Reject', err?.message || 'Something went wrong.');
+      setRegRejectError(err?.message || 'Could not reject this registration.');
     },
   });
 
@@ -203,15 +321,18 @@ export default function OwnerApprovalsScreen() {
       queryClient.invalidateQueries({ queryKey: ['owner-approvals-queue'] });
       queryClient.invalidateQueries({ queryKey: ['former-tenants'] });
       queryClient.invalidateQueries({ queryKey: ['owner-overall-stats'] });
-      Alert.alert(
-        'Checkout Approved',
-        'The tenant is archived under Former Tenants. All personal documents and records were permanently deleted.'
-      );
+      setBanner({
+        type: 'success',
+        text: 'Checkout approved. The tenant is archived under Former Tenants and their personal documents/records were deleted.',
+      });
     },
     onError: (err: any) => {
       setCheckoutBusy(false);
       setCheckoutToApprove(null);
-      Alert.alert('Checkout Not Approved', err?.message || 'Something went wrong.');
+      setBanner({
+        type: 'error',
+        text: err?.message || 'Checkout was not approved. Please try again.',
+      });
     },
   });
 
@@ -239,11 +360,14 @@ export default function OwnerApprovalsScreen() {
       setRejectReason('');
       refetchCheckouts();
       queryClient.invalidateQueries({ queryKey: ['owner-approvals-queue'] });
-      Alert.alert('Request Rejected', 'The tenant has been notified with your reason.');
+      setBanner({
+        type: 'success',
+        text: 'Checkout request rejected and the tenant was notified with your reason.',
+      });
     },
     onError: (err: any) => {
       setCheckoutBusy(false);
-      Alert.alert('Could Not Reject', err?.message || 'Something went wrong.');
+      setRejectError(err?.message || 'Could not reject the checkout request.');
     },
   });
 
@@ -254,6 +378,8 @@ export default function OwnerApprovalsScreen() {
   const checkoutPending = checkoutQueue.filter((r: any) => r.status === 'pending');
   const checkoutDecided = checkoutQueue.filter((r: any) => r.status !== 'pending');
 
+  const canAct = selectedReg?.status === 'pending';
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
       <ScreenHeader
@@ -261,9 +387,43 @@ export default function OwnerApprovalsScreen() {
         subtitle={`${pending.length} pending final authority decision`}
       />
 
+      {banner && (
+        <View
+          style={[
+            styles.banner,
+            {
+              backgroundColor:
+                banner.type === 'success' ? Colors.success + '18' : Colors.error + '18',
+              borderColor: banner.type === 'success' ? Colors.success + '55' : Colors.error + '55',
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.bannerText,
+              { color: banner.type === 'success' ? Colors.success : theme.error },
+            ]}
+          >
+            {banner.text}
+          </Text>
+          <TouchableOpacity onPress={() => setBanner(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <Text style={{ color: theme.textSecondary, fontSize: 16 }}>✕</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       <ScrollView
         contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={theme.primary} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => {
+              refetch();
+              refetchProperties();
+            }}
+            tintColor={theme.primary}
+          />
+        }
       >
         <Text style={[styles.sectionHeading, { color: theme.text }]}>ACTION REQUIRED</Text>
         {pending.length === 0 ? (
@@ -275,27 +435,38 @@ export default function OwnerApprovalsScreen() {
         ) : (
           pending.map((reg: any) => (
             <Card key={reg.id} style={styles.card}>
-              <View style={styles.cardTop}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.name, { color: theme.text }]}>{reg.full_name}</Text>
-                  <Text style={[styles.sub, { color: theme.textSecondary }]}>
-                    {reg.category === 'student' ? `🎓 ${reg.college_name || 'Student'}` : `💼 ${reg.company_name || 'Employee'}`}
-                  </Text>
-                  <Text style={[styles.date, { color: theme.textMuted }]}>
-                    Submitted {formatDate(reg.created_at)}
-                  </Text>
+              <TouchableOpacity activeOpacity={0.85} onPress={() => handleOpenReview(reg)}>
+                <View style={styles.cardTop}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.name, { color: theme.text }]}>{reg.full_name}</Text>
+                    <Text style={[styles.sub, { color: theme.textSecondary }]}>
+                      {reg.category === 'student'
+                        ? `🎓 ${reg.college_name || 'Student'}`
+                        : `💼 ${reg.company_name || 'Employee'}`}
+                    </Text>
+                    <Text style={[styles.date, { color: theme.textMuted }]}>
+                      Submitted {formatDate(reg.created_at)}
+                    </Text>
+                    {reg.verification_method ? (
+                      <Text style={[styles.verifiedHint, { color: Colors.success }]}>
+                        ✓ Warden verified ({reg.verification_method})
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Badge label={reg.status} status={reg.status} />
                 </View>
-                <Badge label={reg.status} status={reg.status} />
-              </View>
 
-              <View style={[styles.cardBottom, { borderTopColor: theme.border }]}>
-                <Button
-                  title="👑 Review & Approve Final"
-                  variant="primary"
-                  size="sm"
-                  onPress={() => openReviewModal(reg)}
-                />
-              </View>
+                <View style={[styles.cardBottom, { borderTopColor: theme.border }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.reviewAction, { color: theme.primary }]}>
+                      👑 Review & Approve Final →
+                    </Text>
+                    <Text style={[styles.reviewHint, { color: theme.textMuted }]}>
+                      Tap to open full details, KYC photos, Aadhaar & PAN
+                    </Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
             </Card>
           ))
         )}
@@ -307,19 +478,22 @@ export default function OwnerApprovalsScreen() {
             </Text>
             {processed.slice(0, 10).map((reg: any) => (
               <Card key={reg.id} style={styles.processedCard}>
-                <View style={styles.processedRow}>
-                  <View>
-                    <Text style={[styles.name, { color: theme.text }]}>{reg.full_name}</Text>
-                    <Text style={[styles.sub, { color: theme.textSecondary }]}>
-                      {reg.category?.toUpperCase()} · {formatDate(reg.created_at)}
-                    </Text>
+                <TouchableOpacity activeOpacity={0.85} onPress={() => handleOpenReview(reg)}>
+                  <View style={styles.processedRow}>
+                    <View style={{ flex: 1, paddingRight: Spacing.sm }}>
+                      <Text style={[styles.name, { color: theme.text }]}>{reg.full_name}</Text>
+                      <Text style={[styles.sub, { color: theme.textSecondary }]}>
+                        {reg.category?.toUpperCase()} · {formatDate(reg.created_at)}
+                      </Text>
+                    </View>
+                    <Badge label={reg.status} status={reg.status} size="sm" />
                   </View>
-                  <Badge label={reg.status} status={reg.status} size="sm" />
-                </View>
+                </TouchableOpacity>
               </Card>
             ))}
           </>
         )}
+
         {/* ── Checkout requests (date + time + feedback) ── */}
         <Text style={[styles.sectionHeading, { color: theme.text, marginTop: Spacing.xl }]}>
           🚪 CHECKOUT REQUESTS
@@ -397,83 +571,328 @@ export default function OwnerApprovalsScreen() {
         )}
       </ScrollView>
 
-      {/* Owner Review Modal */}
-      <Modal visible={!!selectedReg} transparent animationType="slide">
+      {/* Full-screen tenant review: every field + KYC docs + decrypted PAN */}
+      <Modal
+        visible={!!selectedReg}
+        animationType="slide"
+        onRequestClose={closeReview}
+        presentationStyle="fullScreen"
+      >
         {selectedReg && (
-          <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
-            <View style={[styles.modalContent, { backgroundColor: theme.card }]}>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Owner Final Sign-off</Text>
-              <Text style={[styles.modalSub, { color: theme.textSecondary }]}>
-                {selectedReg.full_name} ({selectedReg.category?.toUpperCase()})
+          <SafeAreaView style={[styles.modalSafe, { backgroundColor: theme.background }]}>
+            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+              <TouchableOpacity onPress={closeReview} disabled={actionLoading}>
+                <Text style={{ fontSize: 16, color: theme.textSecondary }}>✕ Close</Text>
+              </TouchableOpacity>
+              <Text style={[styles.modalHeaderTitle, { color: theme.text }]}>
+                {canAct ? 'Tenant Review & Approval' : 'Tenant Registration'}
               </Text>
+              <View style={{ width: 52 }} />
+            </View>
 
-              <View style={[styles.infoBox, { backgroundColor: theme.surfaceAlt }]}>
-                <View style={styles.infoRow}><Text style={[styles.iLabel, { color: theme.textSecondary }]}>Phone:</Text><Text style={[styles.iVal, { color: theme.text }]}>{selectedReg.phone}</Text></View>
-                <View style={styles.infoRow}><Text style={[styles.iLabel, { color: theme.textSecondary }]}>Address:</Text><Text style={[styles.iVal, { color: theme.text }]}>{selectedReg.permanent_address}</Text></View>
-                {selectedReg.category === 'employee' && (
+            <ScrollView
+              contentContainerStyle={styles.modalScroll}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Card style={styles.detailCard}>
+                <View style={styles.detailHeader}>
+                  <View style={{ flex: 1, paddingRight: Spacing.sm }}>
+                    <Text style={[styles.detailName, { color: theme.text }]}>
+                      {selectedReg.full_name}
+                    </Text>
+                    <Text style={[styles.detailSub, { color: theme.textSecondary }]}>
+                      {selectedReg.category === 'student' ? '🎓 Student' : '💼 Employee'} ·
+                      Submitted {formatDate(selectedReg.created_at)}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    <Badge label={selectedReg.category} size="sm" />
+                    <Badge label={selectedReg.status} status={selectedReg.status} size="sm" />
+                  </View>
+                </View>
+
+                <Text style={[styles.blockTitle, { color: theme.textSecondary }]}>
+                  PERSONAL DETAILS
+                </Text>
+                <DetailRow label="Phone" value={selectedReg.phone} theme={theme} />
+                <DetailRow
+                  label="Date of birth"
+                  value={selectedReg.date_of_birth ? formatDate(selectedReg.date_of_birth) : null}
+                  theme={theme}
+                />
+                <DetailRow label="Permanent address" value={selectedReg.permanent_address} theme={theme} />
+                <DetailRow label="Current address" value={selectedReg.current_address} theme={theme} />
+                <DetailRow
+                  label="Family contact"
+                  value={
+                    selectedReg.family_contact_name
+                      ? `${selectedReg.family_contact_name}${
+                          selectedReg.family_relation ? ` (${selectedReg.family_relation})` : ''
+                        }`
+                      : null
+                  }
+                  theme={theme}
+                />
+                <DetailRow
+                  label="Family phone"
+                  value={selectedReg.family_contact_phone}
+                  theme={theme}
+                />
+
+                <Text style={[styles.blockTitle, { color: theme.textSecondary, marginTop: Spacing.md }]}>
+                  {selectedReg.category === 'student' ? 'STUDENT DETAILS' : 'EMPLOYMENT DETAILS'}
+                </Text>
+                {selectedReg.category === 'student' ? (
                   <>
-                    <View style={styles.infoRow}>
-                      <Text style={[styles.iLabel, { color: theme.textSecondary }]}>Decrypted PAN (Owner Only):</Text>
-                      <Text style={[styles.iVal, { color: theme.primary, fontFamily: Typography.fontFamily.bold }]}>
-                        {decryptedPan || panError || 'N/A'}
-                      </Text>
-                    </View>
-                    {!!panError && (
-                      <Text style={[styles.iHint, { color: theme.textSecondary }]}>
-                        Use Owner → Settings → PAN encryption to repair the key, then reopen this review.
-                      </Text>
-                    )}
+                    <DetailRow label="College / School" value={selectedReg.college_name} theme={theme} />
+                    <DetailRow label="Roll number" value={selectedReg.roll_number} theme={theme} />
+                    <DetailRow label="Course" value={selectedReg.course} theme={theme} />
+                    <DetailRow label="Year of study" value={selectedReg.year_of_study} theme={theme} />
+                  </>
+                ) : (
+                  <>
+                    <DetailRow label="Company" value={selectedReg.company_name} theme={theme} />
+                    <DetailRow label="Employee ID" value={selectedReg.employee_id} theme={theme} />
+                    <DetailRow label="Designation" value={selectedReg.designation} theme={theme} />
+                    <DetailRow label="Work email" value={selectedReg.work_email} theme={theme} />
                   </>
                 )}
-              </View>
 
-              <Text style={[styles.iLabel, { color: theme.textSecondary, marginTop: Spacing.sm }]}>
-                ALLOT TO PROPERTY
+                <Text style={[styles.blockTitle, { color: theme.textSecondary, marginTop: Spacing.md }]}>
+                  PAN (OWNER ONLY)
+                </Text>
+                <View style={styles.panBox}>
+                  <Text style={[styles.panValue, { color: decryptedPan ? theme.primary : theme.textSecondary }]}>
+                    {decryptedPan
+                      ? decryptedPan
+                      : panError
+                      ? 'Could not decrypt'
+                      : selectedReg.pan_encrypted
+                      ? 'Decrypting…'
+                      : 'Not provided'}
+                  </Text>
+                </View>
+                {!!panError && (
+                  <Text style={[styles.panHint, { color: theme.error }]}>{panError}</Text>
+                )}
+                {!panError && (
+                  <Text style={[styles.panHint, { color: theme.textMuted }]}>
+                    Stored encrypted. Only the Super Admin can view it.
+                  </Text>
+                )}
+              </Card>
+
+              <Text style={[styles.docHeading, { color: theme.text }]}>
+                KYC DOCUMENTS (SECURE SIGNED LINKS)
               </Text>
-              <ScrollView horizontal style={styles.propertyPicker}>
-                {properties.map((p: any) => (
-                  <TouchableOpacity
-                    key={p.id}
-                    onPress={() => setSelectedPropertyId(p.id)}
-                    style={[
-                      styles.propertyChip,
-                      { borderColor: selectedPropertyId === p.id ? theme.primary : theme.border },
-                      selectedPropertyId === p.id && { backgroundColor: theme.primary + '18' },
-                    ]}
-                  >
-                    <Text style={[styles.propertyChipText, { color: theme.text }]}>{p.name}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
 
-              <View style={styles.modalBtns}>
-                <Button
-                  title="Reject"
-                  variant="secondary"
-                  onPress={() => {
-                    setRegRejectTarget(selectedReg);
-                    setRegRejectReason('');
-                    setRegRejectError('');
-                    setSelectedReg(null);
-                  }}
-                  style={{ flex: 1, marginRight: Spacing.xs }}
-                />
-                <Button
-                  title="Approve & Activate"
-                  variant="primary"
-                  onPress={() => {
-                    if (!selectedPropertyId) {
-                      Alert.alert('Property required', 'Create a property in Owner → Rooms first.');
-                      return;
-                    }
-                    approveOwnerMutation.mutate(selectedReg.id);
-                  }}
-                  isLoading={actionLoading}
-                  style={{ flex: 1.4 }}
-                />
-              </View>
-            </View>
-          </View>
+              {docsLoading && (
+                <View style={styles.docsLoading}>
+                  <ActivityIndicator color={theme.primary} />
+                  <Text style={[styles.docTitle, { color: theme.textSecondary, marginTop: 6 }]}>
+                    Loading secure document links…
+                  </Text>
+                </View>
+              )}
+
+              {!docsLoading && !!docUrls.photo && (
+                <View style={styles.docBox}>
+                  <Text style={[styles.docTitle, { color: theme.textSecondary }]}>Passport Photo</Text>
+                  <TouchableOpacity
+                    activeOpacity={0.9}
+                    onPress={() => Linking.openURL(docUrls.photo)}
+                  >
+                    <Image source={{ uri: docUrls.photo }} style={styles.photoImg} />
+                  </TouchableOpacity>
+                  <Text style={[styles.openHint, { color: theme.textMuted }]}>Tap to open full size</Text>
+                </View>
+              )}
+
+              {!docsLoading && !!docUrls.addressProof && (
+                <View style={styles.docBox}>
+                  <Text style={[styles.docTitle, { color: theme.textSecondary }]}>
+                    Address Proof{selectedReg.address_proof_type ? ` (${selectedReg.address_proof_type})` : ''}
+                  </Text>
+                  <TouchableOpacity
+                    activeOpacity={0.9}
+                    onPress={() => Linking.openURL(docUrls.addressProof)}
+                  >
+                    <Image source={{ uri: docUrls.addressProof }} style={styles.proofImg} />
+                  </TouchableOpacity>
+                  <Text style={[styles.openHint, { color: theme.textMuted }]}>Tap to open full size</Text>
+                </View>
+              )}
+
+              {!docsLoading && !!docUrls.aadhaarFront && (
+                <View style={styles.docBox}>
+                  <Text style={[styles.docTitle, { color: theme.textSecondary }]}>Aadhaar Card (Front)</Text>
+                  <TouchableOpacity
+                    activeOpacity={0.9}
+                    onPress={() => Linking.openURL(docUrls.aadhaarFront)}
+                  >
+                    <Image source={{ uri: docUrls.aadhaarFront }} style={styles.proofImg} />
+                  </TouchableOpacity>
+                  <Text style={[styles.openHint, { color: theme.textMuted }]}>Tap to open full size</Text>
+                </View>
+              )}
+
+              {!docsLoading && !!docUrls.aadhaarBack && (
+                <View style={styles.docBox}>
+                  <Text style={[styles.docTitle, { color: theme.textSecondary }]}>Aadhaar Card (Back)</Text>
+                  <TouchableOpacity
+                    activeOpacity={0.9}
+                    onPress={() => Linking.openURL(docUrls.aadhaarBack)}
+                  >
+                    <Image source={{ uri: docUrls.aadhaarBack }} style={styles.proofImg} />
+                  </TouchableOpacity>
+                  <Text style={[styles.openHint, { color: theme.textMuted }]}>Tap to open full size</Text>
+                </View>
+              )}
+
+              {!docsLoading && !docUrls.photo && !docUrls.addressProof && !docUrls.aadhaarFront && !docUrls.aadhaarBack && (
+                <View style={[styles.noDocsBox, { backgroundColor: theme.surfaceAlt }]}>
+                  <Text style={[styles.docTitle, { color: theme.textSecondary }]}>
+                    No KYC documents uploaded for this registration.
+                  </Text>
+                </View>
+              )}
+
+              {docErrors.map((message, index) => (
+                <Text key={`${message}-${index}`} style={[styles.docError, { color: theme.error }]}>
+                  ⚠️ {message}
+                </Text>
+              ))}
+
+              {(!!selectedReg.verification_method || !!selectedReg.decision_reason) && (
+                <Card style={styles.detailCard}>
+                  <Text style={[styles.blockTitle, { color: theme.textSecondary }]}>
+                    WARDEN / REVIEW NOTE
+                  </Text>
+                  <DetailRow
+                    label="Verification"
+                    value={selectedReg.verification_method || 'Not verified yet'}
+                    theme={theme}
+                  />
+                  <DetailRow label="Note" value={selectedReg.decision_reason} theme={theme} />
+                  {!!selectedReg.reviewed_at && (
+                    <DetailRow
+                      label="Reviewed"
+                      value={formatDate(selectedReg.reviewed_at)}
+                      theme={theme}
+                    />
+                  )}
+                </Card>
+              )}
+
+              {canAct && (
+                <>
+                  <Text style={[styles.docHeading, { color: theme.text }]}>
+                    ALLOT TO PROPERTY
+                  </Text>
+                  {properties.length === 0 ? (
+                    <View style={[styles.warningBox, { backgroundColor: Colors.error + '15' }]}>
+                      <Text style={[styles.warningText, { color: theme.error }]}>
+                        No property found. Create a property in Owner → Rooms before approving tenants.
+                      </Text>
+                      <Button
+                        title="Create Property →"
+                        size="sm"
+                        variant="secondary"
+                        fullWidth={false}
+                        onPress={() => {
+                          closeReview();
+                          router.push('/owner/rooms');
+                        }}
+                        style={{ marginTop: Spacing.sm }}
+                      />
+                    </View>
+                  ) : (
+                    <ScrollView horizontal style={styles.propertyPicker} showsHorizontalScrollIndicator={false}>
+                      {properties.map((p: any) => (
+                        <TouchableOpacity
+                          key={p.id}
+                          onPress={() => {
+                            setSelectedPropertyId(p.id);
+                            setReviewError('');
+                          }}
+                          style={[
+                            styles.propertyChip,
+                            {
+                              borderColor:
+                                selectedPropertyId === p.id ? theme.primary : theme.border,
+                            },
+                            selectedPropertyId === p.id && {
+                              backgroundColor: theme.primary + '18',
+                            },
+                          ]}
+                        >
+                          <Text style={[styles.propertyChipText, { color: theme.text }]}>
+                            {p.name}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  )}
+
+                  {!!reviewError && (
+                    <View style={[styles.errorBox, { backgroundColor: Colors.error + '15', borderColor: Colors.error + '55' }]}>
+                      <Text style={[styles.errorText, { color: theme.error }]}>{reviewError}</Text>
+                    </View>
+                  )}
+
+                  <View style={styles.modalBtns}>
+                    <Button
+                      title="Reject"
+                      variant="secondary"
+                      disabled={actionLoading}
+                      onPress={() => {
+                        setRegRejectTarget(selectedReg);
+                        setRegRejectReason('');
+                        setRegRejectError('');
+                        setSelectedReg(null);
+                      }}
+                      style={{ flex: 1, marginRight: Spacing.xs }}
+                    />
+                    <Button
+                      title={actionLoading ? 'Approving…' : 'Approve & Activate'}
+                      variant="primary"
+                      isLoading={actionLoading}
+                      disabled={actionLoading || properties.length === 0}
+                      onPress={() => {
+                        const propertyId =
+                          selectedPropertyId ?? properties[0]?.id ?? null;
+                        if (!propertyId) {
+                          setReviewError(
+                            'No property found. Create one in Owner → Rooms before approving.'
+                          );
+                          return;
+                        }
+                        setReviewError('');
+                        approveOwnerMutation.mutate({
+                          regId: selectedReg.id,
+                          propertyId,
+                        });
+                      }}
+                      style={{ flex: 1.5 }}
+                    />
+                  </View>
+                </>
+              )}
+
+              {!canAct && (
+                <Card style={styles.detailCard}>
+                  <Text style={[styles.blockTitle, { color: theme.textSecondary }]}>
+                    DECISION
+                  </Text>
+                  <DetailRow label="Status" value={selectedReg.status} theme={theme} />
+                  <DetailRow label="Reason" value={selectedReg.decision_reason} theme={theme} />
+                  <Text style={[styles.panHint, { color: theme.textMuted, textAlign: 'left', marginTop: Spacing.sm }]}>
+                    This registration has already been decided. It is read-only.
+                  </Text>
+                </Card>
+              )}
+            </ScrollView>
+          </SafeAreaView>
         )}
       </Modal>
 
@@ -566,7 +985,10 @@ export default function OwnerApprovalsScreen() {
                 label="Reason for rejection"
                 placeholder="Tell the tenant why this registration was not approved"
                 value={regRejectReason}
-                onChangeText={(v) => { setRegRejectReason(v); setRegRejectError(''); }}
+                onChangeText={(v) => {
+                  setRegRejectReason(v);
+                  setRegRejectError('');
+                }}
                 error={regRejectError}
                 multiline
                 numberOfLines={3}
@@ -605,13 +1027,37 @@ export default function OwnerApprovalsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { padding: Spacing.base, paddingBottom: Spacing['3xl'] },
-  sectionHeading: { fontFamily: Typography.fontFamily.semiBold, fontSize: Typography.size.xs, letterSpacing: 1, marginBottom: Spacing.sm },
+  banner: {
+    marginHorizontal: Spacing.base,
+    marginTop: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+  },
+  bannerText: {
+    flex: 1,
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: Typography.size.sm,
+    lineHeight: 19,
+  },
+  sectionHeading: {
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: Typography.size.xs,
+    letterSpacing: 1,
+    marginBottom: Spacing.sm,
+  },
   card: { marginBottom: Spacing.md, padding: Spacing.base },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   name: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.base },
   sub: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.xs, marginTop: 2 },
   date: { fontFamily: Typography.fontFamily.regular, fontSize: 10, marginTop: 2 },
+  verifiedHint: { fontFamily: Typography.fontFamily.medium, fontSize: 10, marginTop: 3 },
   cardBottom: { marginTop: Spacing.sm, borderTopWidth: 1, paddingTop: Spacing.xs },
+  reviewAction: { fontFamily: Typography.fontFamily.semiBold, fontSize: Typography.size.sm },
+  reviewHint: { fontFamily: Typography.fontFamily.regular, fontSize: 10, marginTop: 2 },
   feedbackBox: { padding: Spacing.sm, borderRadius: BorderRadius.md, marginTop: Spacing.sm },
   feedbackLabel: {
     fontFamily: Typography.fontFamily.semiBold,
@@ -629,16 +1075,114 @@ const styles = StyleSheet.create({
   processedCard: { marginBottom: Spacing.xs, padding: Spacing.sm },
   processedRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   modalOverlay: { flex: 1, justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: BorderRadius['2xl'], borderTopRightRadius: BorderRadius['2xl'], padding: Spacing.xl },
+  modalContent: {
+    borderTopLeftRadius: BorderRadius['2xl'],
+    borderTopRightRadius: BorderRadius['2xl'],
+    padding: Spacing.xl,
+  },
   modalTitle: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.xl },
-  modalSub: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.xs, marginBottom: Spacing.base },
+  modalSub: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: Typography.size.xs,
+    marginBottom: Spacing.base,
+  },
   infoBox: { padding: Spacing.md, borderRadius: BorderRadius.lg, marginBottom: Spacing.base, gap: Spacing.xs },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between' },
   iLabel: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.xs },
-  iVal: { fontFamily: Typography.fontFamily.medium, fontSize: Typography.size.xs, flex: 1, textAlign: 'right', marginLeft: Spacing.md },
-  iHint: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.xs, marginTop: Spacing.xs, textAlign: 'right' },
+  iVal: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: Typography.size.xs,
+    flex: 1,
+    textAlign: 'right',
+    marginLeft: Spacing.md,
+  },
+  iHint: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: Typography.size.xs,
+    marginTop: Spacing.xs,
+    textAlign: 'right',
+  },
   modalBtns: { flexDirection: 'row', marginTop: Spacing.sm },
   propertyPicker: { flexDirection: 'row', marginTop: Spacing.xs, marginBottom: Spacing.sm },
-  propertyChip: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: BorderRadius.lg, borderWidth: 1, marginRight: Spacing.xs },
+  propertyChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginRight: Spacing.xs,
+  },
   propertyChipText: { fontFamily: Typography.fontFamily.medium, fontSize: Typography.size.xs },
+
+  // Full-screen review
+  modalSafe: { flex: 1 },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: Spacing.base,
+    borderBottomWidth: 1,
+  },
+  modalHeaderTitle: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.base },
+  modalScroll: { padding: Spacing.base, paddingBottom: Spacing['3xl'] },
+  detailCard: { padding: Spacing.base, marginBottom: Spacing.base },
+  detailHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: Spacing.sm,
+  },
+  detailName: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.lg },
+  detailSub: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.xs, marginTop: 2 },
+  blockTitle: {
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 9,
+    letterSpacing: 1,
+    marginBottom: Spacing.xs,
+  },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, gap: Spacing.md },
+  dLabel: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.xs, flexShrink: 0 },
+  dVal: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: Typography.size.xs,
+    textAlign: 'right',
+    flex: 1,
+  },
+  panBox: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    backgroundColor: '#00000010',
+  },
+  panValue: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.base, letterSpacing: 1.5 },
+  panHint: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 10,
+    marginTop: 4,
+    lineHeight: 15,
+  },
+  docHeading: {
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: Typography.size.xs,
+    letterSpacing: 1,
+    marginBottom: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  docBox: { marginBottom: Spacing.base },
+  docTitle: { fontFamily: Typography.fontFamily.medium, fontSize: Typography.size.xs, marginBottom: 4 },
+  docsLoading: { alignItems: 'center', paddingVertical: Spacing.lg },
+  photoImg: { width: 150, height: 150, borderRadius: BorderRadius.lg, backgroundColor: '#E2E8F0' },
+  proofImg: {
+    width: '100%',
+    height: 220,
+    borderRadius: BorderRadius.lg,
+    resizeMode: 'contain',
+    backgroundColor: '#E2E8F0',
+  },
+  openHint: { fontFamily: Typography.fontFamily.regular, fontSize: 9, marginTop: 3 },
+  noDocsBox: { padding: Spacing.md, borderRadius: BorderRadius.lg, marginBottom: Spacing.sm },
+  docError: { fontFamily: Typography.fontFamily.regular, fontSize: 10, marginBottom: 4 },
+  warningBox: { padding: Spacing.md, borderRadius: BorderRadius.lg, marginBottom: Spacing.sm },
+  warningText: { fontFamily: Typography.fontFamily.medium, fontSize: Typography.size.xs, lineHeight: 18 },
+  errorBox: { padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.sm },
+  errorText: { fontFamily: Typography.fontFamily.medium, fontSize: Typography.size.xs, lineHeight: 18 },
 });

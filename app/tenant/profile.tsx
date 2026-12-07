@@ -24,6 +24,7 @@ import { Input } from '../../src/components/ui/Input';
 import { ScreenHeader, ConfirmDialog, LoadingView } from '../../src/components/ui';
 import { ProfileEditor } from '../../src/components/ProfileEditor';
 import { ThemePicker } from '../../src/components/ThemePicker';
+import { LanguagePicker } from '../../src/components/LanguagePicker';
 
 const TIME_SLOTS = [
   { value: '06:00', label: '6:00 AM' },
@@ -323,6 +324,8 @@ export default function TenantProfileScreen() {
           <Text style={[styles.sectionTitle, { color: theme.text }]}>⚙️ PREFERENCES & ACTIONS</Text>
           <Text style={[styles.label, { color: theme.textSecondary, marginBottom: Spacing.xs }]}>Your theme (applies to the whole app for you)</Text>
           <ThemePicker />
+          <View style={{ height: 16 }} />
+          <LanguagePicker />
 
           <TouchableOpacity
             style={[styles.prefRow, { borderBottomColor: theme.border, marginTop: Spacing.sm }]}

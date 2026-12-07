@@ -16,9 +16,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthStore } from '../src/stores/authStore';
 import { useThemeStore } from '../src/stores/themeStore';
+import { useLanguageStore } from '../src/stores/languageStore';
+import { useNotificationStore } from '../src/stores/notificationStore';
 import { Colors } from '../src/constants/theme';
 import { OfflineBanner } from '../src/components/OfflineBanner';
 import { useServiceWorker } from '../src/hooks/useServiceWorker';
+import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import { sendDueReminders } from '../src/services/messaging';
 import { supabase } from '../src/lib/supabase';
 
@@ -28,6 +31,7 @@ const queryClient = new QueryClient({
       staleTime: 1000 * 60 * 5,  // 5 min
       retry: 2,
       refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
     },
     mutations: {
       retry: 1,
@@ -38,8 +42,12 @@ const queryClient = new QueryClient({
 export default function RootLayout() {
   const { initialize, user } = useAuthStore();
   const { loadSavedTheme, isDark, initSystemListener } = useThemeStore();
+  const hydrateLanguage = useLanguageStore((s) => s.hydrate);
+  const notificationCount = useNotificationStore((s) => s.notifications.length);
+  const latestNotificationId = useNotificationStore((s) => s.notifications[0]?.id);
   const theme = isDark ? Colors.dark : Colors.light;
   useServiceWorker();
+  usePushNotifications(user?.id);
 
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
@@ -53,6 +61,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     initSystemListener();
+    hydrateLanguage();
     loadSavedTheme();
     initialize();
     // Safety fallback: after 2 seconds, proceed with system fonts if custom fonts lag
@@ -72,6 +81,13 @@ export default function RootLayout() {
       sendDueReminders().catch(() => {});
     }
   }, [user?.id]);
+
+  useEffect(() => {
+    // Auto-sync: when a new notification arrives, refresh live queries so
+    // dashboards/lists update without manual navigation.
+    if (!latestNotificationId) return;
+    queryClient.invalidateQueries();
+  }, [latestNotificationId, notificationCount]);
 
   useEffect(() => {
     // Password-reset deep link (avtarpg://reset-password#access_token=...).

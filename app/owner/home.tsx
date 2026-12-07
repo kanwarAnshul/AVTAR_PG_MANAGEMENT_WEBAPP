@@ -67,6 +67,14 @@ export default function OwnerHomeScreen() {
         .select('*', { count: 'exact', head: true })
         .eq('type', 'rules');
 
+      // 8. Today's presence snapshot
+      const today = new Date().toISOString().split('T')[0];
+      const { count: presentCount } = await supabase
+        .from('daily_presence')
+        .select('*', { count: 'exact', head: true })
+        .eq('presence_date', today)
+        .eq('status', 'present');
+
       return {
         totalCollections,
         totalExpenses,
@@ -77,6 +85,7 @@ export default function OwnerHomeScreen() {
         totalTenants: tenantCount || 0,
         totalDeposits,
         rulesCount: rulesCount || 0,
+        presentToday: presentCount || 0,
       };
     },
   });
@@ -111,6 +120,7 @@ export default function OwnerHomeScreen() {
     totalTenants = 0,
     totalDeposits = 0,
     rulesCount = 0,
+    presentToday = 0,
   } = stats || {};
 
   const hasLiveData = totalCollections > 0 || totalTenants > 0 || totalBeds > 0 || pendingApprovals > 0;
@@ -230,9 +240,9 @@ export default function OwnerHomeScreen() {
 
           <TouchableOpacity
             style={[styles.kpiBox, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => router.push('/owner/wardens')}
+            onPress={() => router.push('/owner/tenants')}
           >
-            <Text style={{ fontSize: 24 }}>🛡️</Text>
+            <Text style={{ fontSize: 24 }}>👥</Text>
             <Text style={[styles.kpiNum, { color: theme.success }]}>{totalTenants}</Text>
             <Text style={[styles.kpiText, { color: theme.textSecondary }]}>Active Tenants</Text>
           </TouchableOpacity>
@@ -254,6 +264,19 @@ export default function OwnerHomeScreen() {
             <Text style={[styles.legendItemText, { color: theme.textSecondary }]}>
               ⚪ {totalBeds - occupiedBeds} Beds Available
             </Text>
+          </View>
+        </Card>
+
+        <Card style={styles.chartCard}>
+          <View style={styles.chartHeader}>
+            <Text style={[styles.chartTitle, { color: theme.text }]}>Tenant Presence Today</Text>
+            <TouchableOpacity onPress={() => router.push('/owner/presence')}>
+              <Text style={[styles.chartRate, { color: theme.primary }]}>View all</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.chartLegend}>
+            <Text style={[styles.legendItemText, { color: theme.textSecondary }]}>🟢 {presentToday} Present</Text>
+            <Text style={[styles.legendItemText, { color: theme.textSecondary }]}>⚪ {Math.max(0, totalTenants - presentToday)} Not marked/present</Text>
           </View>
         </Card>
 
@@ -298,6 +321,20 @@ export default function OwnerHomeScreen() {
               <Text style={[styles.shortcutTitle, { color: theme.text }]}>Manage Property Wardens</Text>
               <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>
                 Add managers, assign properties & roles
+              </Text>
+            </View>
+            <Text style={{ fontSize: 18, color: theme.primary }}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.shortcutRow, { borderBottomColor: theme.border }]}
+            onPress={() => router.push('/owner/presence')}
+          >
+            <Text style={{ fontSize: 20 }}>📍</Text>
+            <View style={{ flex: 1, marginLeft: Spacing.sm }}>
+              <Text style={[styles.shortcutTitle, { color: theme.text }]}>Tenant Presence Dashboard</Text>
+              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>
+                See who is present in PG today and who is not
               </Text>
             </View>
             <Text style={{ fontSize: 18, color: theme.primary }}>›</Text>

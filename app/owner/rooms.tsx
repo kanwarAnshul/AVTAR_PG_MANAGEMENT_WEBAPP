@@ -357,7 +357,7 @@ export default function OwnerRoomsScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
       <ScreenHeader
         title="Rooms & Inventory"
-        subtitle={`${properties.length} ${properties.length === 1 ? 'property' : 'properties'} Â· ${rooms.length} rooms Â· tap Edit to update`}
+        subtitle={`${properties.length} ${properties.length === 1 ? 'property' : 'properties'} | ${rooms.length} rooms | tap Edit to update`}
         right={
           <View style={styles.headerBtns}>
             <Button title="+ Property" size="sm" fullWidth={false} variant="secondary" onPress={() => openPropertyModal()} />
@@ -385,7 +385,7 @@ export default function OwnerRoomsScreen() {
       >
         {properties.length === 0 ? (
           <EmptyState
-            icon="ðŸ¢"
+            icon="🏢"
             title="Set Up Your Property"
             description="Create your PG/hostel property first, then add rooms, beds and photos."
             action={{ label: 'Create Property', onPress: () => openPropertyModal() }}
@@ -399,11 +399,10 @@ export default function OwnerRoomsScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.roomNo, { color: theme.text }]}>{property.name}</Text>
                     <Text style={[styles.meta, { color: theme.textSecondary }]}>
-                      ðŸ“ {property.address}{property.city ? `, ${property.city}` : ''}
+                      {property.address}{property.city ? `, ${property.city}` : ''}
                     </Text>
                     <Text style={[styles.meta, { color: theme.textMuted }]}>
-                      {rooms.filter((r: any) => r.property_id === property.id).length} rooms Â·{' '}
-                      {(property.photo_urls || []).length} photos
+                      {rooms.filter((r: any) => r.property_id === property.id).length} rooms | {(property.photo_urls || []).length} photos
                     </Text>
                   </View>
                   <Button title="Edit" size="sm" fullWidth={false} variant="outline" onPress={() => openPropertyModal(property)} />
@@ -414,23 +413,22 @@ export default function OwnerRoomsScreen() {
 
             <Text style={[styles.sectionTitle, { color: theme.text, marginTop: Spacing.lg }]}>ROOMS</Text>
             {rooms.length === 0 ? (
-              <EmptyState icon="ðŸ " title="No Rooms Yet" description="Add a room with BHK, rent, location and photos." />
+              <EmptyState icon="🏠" title="No Rooms Yet" description="Add a room with BHK, rent, location and photos." />
             ) : (
               rooms.map((room: any) => (
                 <Card key={room.id} style={styles.card}>
                   <View style={styles.cardTop}>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.roomNo, { color: theme.text }]}>
-                        Room {room.room_no} Â· {room.category?.toUpperCase() || 'ROOM'}
+                        Room {room.room_no} | {(room.category || 'ROOM').toUpperCase()}
                       </Text>
                       <Text style={[styles.meta, { color: theme.textSecondary }]}>
-                        {propertyNameById(room.property_id)} Â· Floor {room.floor} Â· {room.sharing_type} sharing Â·{' '}
-                        {bedsByRoom(room.id)} beds
+                        {propertyNameById(room.property_id)} | Floor {room.floor} | {room.sharing_type} sharing | {bedsByRoom(room.id)} beds
                       </Text>
                       <Text style={[styles.meta, { color: theme.primary }]}>
-                        {formatCurrency(room.monthly_rent)}/mo Â· Deposit {formatCurrency(room.deposit_amt || 0)}
+                        {formatCurrency(room.monthly_rent)}/mo | Deposit {formatCurrency(room.deposit_amt || 0)}
                       </Text>
-                      {room.location ? <Text style={[styles.meta, { color: theme.textMuted }]}>ðŸ“ {room.location}</Text> : null}
+                      {room.location ? <Text style={[styles.meta, { color: theme.textMuted }]}>Location: {room.location}</Text> : null}
                     </View>
                     <Badge
                       label={room.is_active ? 'Available' : 'Not Available'}
@@ -467,23 +465,23 @@ export default function OwnerRoomsScreen() {
               {editingPropertyId ? 'Edit Property' : 'Create Property'}
             </Text>
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Input label="Property Name" value={propertyName} onChangeText={setPropertyName} placeholder="e.g. Avtar Singh PG â€” Sector 15" required />
+              <Input label="Property Name" value={propertyName} onChangeText={setPropertyName} placeholder="e.g. Avtar Singh PG - Sector 15" required />
               <Input label="Full Address" value={propertyAddress} onChangeText={setPropertyAddress} placeholder="Street, area, landmark" required />
               <Input label="City" value={propertyCity} onChangeText={setPropertyCity} placeholder="e.g. Gurgaon" />
               <Button
-                title={newPropertyPhotos.length ? `ðŸ“· ${newPropertyPhotos.length} new photo(s) â€” Add More` : 'ðŸ“· Pick Property Photos'}
+                title={newPropertyPhotos.length ? `${newPropertyPhotos.length} new photo(s) - Add More` : 'Pick Property Photos'}
                 variant="secondary"
                 onPress={() => pickPhotos(setNewPropertyPhotos)}
                 style={{ marginTop: Spacing.xs }}
               />
               {existingPropertyPhotos.map((path) => (
                 <TouchableOpacity key={path} onPress={() => removePhoto(path, 'property')} style={styles.photoRow}>
-                  <Text style={[styles.meta, { color: theme.textSecondary }]}>ðŸ–¼ï¸ {path.split('/').pop()}</Text>
+                  <Text style={[styles.meta, { color: theme.textSecondary }]}>Photo: {path.split('/').pop()}</Text>
                   <Text style={{ color: theme.error }}>Remove</Text>
                 </TouchableOpacity>
               ))}
               {newPropertyPhotos.map((photo, i) => (
-                <Text key={`${photo.uri}-${i}`} style={[styles.meta, { color: theme.primary }]}>ï¼‹ {photo.name}</Text>
+                <Text key={`${photo.uri}-${i}`} style={[styles.meta, { color: theme.primary }]}>+ {photo.name}</Text>
               ))}
             </ScrollView>
             <View style={styles.modalBtns}>
@@ -541,23 +539,23 @@ export default function OwnerRoomsScreen() {
               </ScrollView>
               <Input label="Location / Nearby" value={location} onChangeText={setLocation} placeholder="e.g. Near Gate 2" />
               <View style={styles.twoCol}>
-                <Input label="Rent â‚¹/month" value={rent} onChangeText={setRent} keyboardType="numeric" required containerStyle={{ flex: 1 }} />
-                <Input label="Deposit â‚¹" value={deposit} onChangeText={setDeposit} keyboardType="numeric" containerStyle={{ flex: 1 }} />
+                <Input label="Rent Rs./month" value={rent} onChangeText={setRent} keyboardType="numeric" required containerStyle={{ flex: 1 }} />
+                <Input label="Deposit Rs." value={deposit} onChangeText={setDeposit} keyboardType="numeric" containerStyle={{ flex: 1 }} />
               </View>
               <Button
-                title={newPhotos.length ? `ðŸ“· ${newPhotos.length} new photo(s) â€” Add More` : 'ðŸ“· Pick Room Photos'}
+                title={newPhotos.length ? `${newPhotos.length} new photo(s) - Add More` : 'Pick Room Photos'}
                 variant="secondary"
                 onPress={() => pickPhotos(setNewPhotos)}
                 style={{ marginTop: Spacing.xs }}
               />
               {existingPhotos.map((path) => (
                 <TouchableOpacity key={path} onPress={() => removePhoto(path, 'room')} style={styles.photoRow}>
-                  <Text style={[styles.meta, { color: theme.textSecondary }]}>ðŸ–¼ï¸ {path.split('/').pop()}</Text>
+                  <Text style={[styles.meta, { color: theme.textSecondary }]}>Photo: {path.split('/').pop()}</Text>
                   <Text style={{ color: theme.error }}>Remove</Text>
                 </TouchableOpacity>
               ))}
               {newPhotos.map((photo, i) => (
-                <Text key={`${photo.uri}-${i}`} style={[styles.meta, { color: theme.primary }]}>ï¼‹ {photo.name}</Text>
+                <Text key={`${photo.uri}-${i}`} style={[styles.meta, { color: theme.primary }]}>+ {photo.name}</Text>
               ))}
             </ScrollView>
             <View style={styles.modalBtns}>

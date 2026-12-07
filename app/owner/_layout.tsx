@@ -1,10 +1,14 @@
-import { Redirect, Tabs } from 'expo-router';
-import { Text } from 'react-native';
-import { Colors, Typography } from '../../src/constants/theme';
+import { Redirect, Tabs, router, usePathname } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
+import { Colors, Typography, Spacing } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
 import { useNotificationStore } from '../../src/stores/notificationStore';
 import { useAuthStore } from '../../src/stores/authStore';
-import { useEffect } from 'react';
+import { useI18n } from '../../src/hooks/useI18n';
+import { PortalSidebar, SidebarItem } from '../../src/components/ui/PortalSidebar';
 
 // Deep links into the owner tabs should keep Home underneath.
 export const unstable_settings = { anchor: 'home' };
@@ -12,8 +16,13 @@ export const unstable_settings = { anchor: 'home' };
 export default function OwnerLayout() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
-  const { user, role } = useAuthStore();
+  const { user, role, profile, signOut } = useAuthStore();
   const { unreadCount, fetchNotifications, subscribeToNotifications } = useNotificationStore();
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -24,84 +33,110 @@ export default function OwnerLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  const TAB_ICONS: Record<string, string> = {
-    home: '👑',
-    wardens: '🛡️',
-    approvals: '✅',
-    reports: '📊',
-    rooms: '🏠',
-    tenants: '👥',
-    notices: '📢',
-    activity: '👁️',
-    settings: '⚙️',
-    profile: '👤',
-  };
-
-  // Role portals are literal URL folders, so guard them: a warden or tenant
-  // typing /owner/... must be sent back to their own home instead.
+  // Role portals are literal URL folders, so guard them.
   if (role && role !== 'owner') {
     return <Redirect href="/" />;
   }
 
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await queryClient.invalidateQueries();
+      if (user) await fetchNotifications(user.id);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const nav = (path: string) => router.push(path as any);
+  const isActive = (key: string) => pathname === `/owner/${key}` || pathname === `/owner/${key}/`;
+
+  const items: SidebarItem[] = [
+    { key: 'home', label: t('overview'), icon: '🏠', active: isActive('home'), onPress: () => nav('/owner/home') },
+    { key: 'presence', label: t('presence'), icon: '📍', active: isActive('presence'), onPress: () => nav('/owner/presence') },
+    { key: 'tenants', label: t('tenants'), icon: '👥', active: isActive('tenants'), onPress: () => nav('/owner/tenants') },
+    { key: 'approvals', label: t('approvals'), icon: '✅', active: isActive('approvals'), onPress: () => nav('/owner/approvals') },
+    { key: 'rooms', label: t('rooms'), icon: '🛏️', active: isActive('rooms'), onPress: () => nav('/owner/rooms') },
+    { key: 'wardens', label: t('wardens'), icon: '🛡️', active: isActive('wardens'), onPress: () => nav('/owner/wardens') },
+    { key: 'reports', label: t('reports'), icon: '📊', active: isActive('reports'), onPress: () => nav('/owner/reports') },
+    { key: 'notices', label: t('notices'), icon: '📢', active: isActive('notices'), onPress: () => nav('/owner/notices') },
+    { key: 'emergency', label: t('emergency'), icon: '🚨', active: isActive('emergency'), onPress: () => nav('/owner/emergency') },
+    { key: 'activity', label: t('activity'), icon: '📋', active: isActive('activity'), onPress: () => nav('/owner/activity') },
+    { key: 'former-tenants', label: t('formerTenants'), icon: '🗂️', active: isActive('former-tenants'), onPress: () => nav('/owner/former-tenants') },
+    { key: 'settings', label: t('settings'), icon: '⚙️', active: isActive('settings'), onPress: () => nav('/owner/settings') },
+    { key: 'profile', label: t('profile'), icon: '👤', active: isActive('profile'), badge: unreadCount > 0 ? unreadCount : undefined, onPress: () => nav('/owner/profile') },
+  ];
+
   return (
-    <Tabs
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarStyle: {
-          backgroundColor: theme.tabBar,
-          borderTopColor: theme.tabBarBorder,
-          borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 8,
-        },
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: theme.textMuted,
-        tabBarLabelStyle: {
-          fontFamily: Typography.fontFamily.medium,
-          fontSize: 10,
-        },
-        tabBarIcon: ({ focused }) => (
-          <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.6 }}>
-            {TAB_ICONS[route.name] ?? '•'}
-          </Text>
-        ),
-      })}
-    >
-      <Tabs.Screen name="home" options={{ title: 'Overview' }} />
-      <Tabs.Screen name="wardens" options={{ title: 'Wardens' }} />
-      <Tabs.Screen name="approvals" options={{ title: 'Approvals' }} />
-      <Tabs.Screen name="reports" options={{ title: 'Reports' }} />
-      <Tabs.Screen name="rooms" options={{ title: 'Rooms' }} />
-      <Tabs.Screen name="tenants" options={{ title: 'Tenants' }} />
-      <Tabs.Screen name="notices" options={{ title: 'Notices' }} />
-      <Tabs.Screen name="activity" options={{ title: 'Activity' }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
-      {/* Shortcut-only screens: registered in the tab navigator so router.push works,
-          but visually removed from the tab bar. `href: null` is not used because
-          Expo Router SDK 58 redirects hidden tab routes back to the first tab. */}
-      <Tabs.Screen
-        name="emergency"
-        options={{ title: 'Emergency Alerts', tabBarItemStyle: { display: 'none' } }}
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <SafeAreaView edges={['top']} style={{ backgroundColor: theme.card }}>
+        <View style={[styles.topBar, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
+          <TouchableOpacity onPress={() => setMenuOpen(true)} style={styles.menuBtn} accessibilityLabel="Open menu">
+            <Text style={[styles.menuIcon, { color: theme.text }]}>☰</Text>
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.topTitle, { color: theme.text }]} numberOfLines={1}>AVTAR PG</Text>
+            <Text style={[styles.topSub, { color: theme.textSecondary }]} numberOfLines={1}>{t('ownerPortal')}</Text>
+          </View>
+          <TouchableOpacity onPress={onRefresh} style={styles.menuBtn} accessibilityLabel="Refresh">
+            <Text style={[styles.menuIcon, { color: theme.primary }]}>{refreshing ? '…' : '⟳'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/notifications' as any)} style={styles.menuBtn} accessibilityLabel="Notifications">
+            <Text style={[styles.menuIcon, { color: theme.text }]}>🔔</Text>
+            {unreadCount > 0 ? (
+              <View style={styles.badge}><Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text></View>
+            ) : null}
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+
+      <PortalSidebar
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={profile?.full_name || t('ownerPortal')}
+        subtitle={profile?.email || t('ownerPortal')}
+        items={items}
+        footer={
+          <TouchableOpacity onPress={() => { setMenuOpen(false); signOut(); }} style={styles.logoutBtn}>
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
+        }
       />
-      <Tabs.Screen
-        name="former-tenants"
-        options={{ title: 'Former Tenants', tabBarItemStyle: { display: 'none' } }}
-      />
-      <Tabs.Screen
-        name="privacy"
-        options={{ title: 'Privacy Policy', tabBarItemStyle: { display: 'none' } }}
-      />
-      <Tabs.Screen
-        name="terms"
-        options={{ title: 'Terms & Conditions', tabBarItemStyle: { display: 'none' } }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarBadge: unreadCount > 0 ? unreadCount : undefined,
+
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarStyle: { display: 'none' },
         }}
-      />
-    </Tabs>
+      >
+        <Tabs.Screen name="home" />
+        <Tabs.Screen name="presence" />
+        <Tabs.Screen name="tenants" />
+        <Tabs.Screen name="approvals" />
+        <Tabs.Screen name="rooms" />
+        <Tabs.Screen name="wardens" />
+        <Tabs.Screen name="reports" />
+        <Tabs.Screen name="notices" />
+        <Tabs.Screen name="emergency" />
+        <Tabs.Screen name="activity" />
+        <Tabs.Screen name="former-tenants" />
+        <Tabs.Screen name="settings" />
+        <Tabs.Screen name="profile" />
+        <Tabs.Screen name="privacy" />
+        <Tabs.Screen name="terms" />
+      </Tabs>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  topBar: { height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.sm, borderBottomWidth: 1 },
+  menuBtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  menuIcon: { fontSize: 22 },
+  topTitle: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.base },
+  topSub: { fontFamily: Typography.fontFamily.regular, fontSize: 11 },
+  badge: { position: 'absolute', top: 4, right: 2, backgroundColor: Colors.error, minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  badgeText: { color: '#FFF', fontSize: 9, fontFamily: Typography.fontFamily.bold },
+  logoutBtn: { backgroundColor: Colors.error + '15', padding: Spacing.md, borderRadius: 10, alignItems: 'center' },
+  logoutText: { color: Colors.error, fontFamily: Typography.fontFamily.semiBold, fontSize: Typography.size.sm },
+});

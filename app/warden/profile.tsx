@@ -7,6 +7,7 @@ import { useThemeStore } from '../../src/stores/themeStore';
 import { ScreenHeader } from '../../src/components/ui';
 import { ProfileEditor } from '../../src/components/ProfileEditor';
 import { ThemePicker } from '../../src/components/ThemePicker';
+import { LanguagePicker } from '../../src/components/LanguagePicker';
 import { Card } from '../../src/components/ui/Card';
 
 export default function WardenProfileScreen() {
@@ -29,6 +30,8 @@ export default function WardenProfileScreen() {
             Your choice applies to the whole app for your account only.
           </Text>
           <ThemePicker />
+          <View style={{ height: 16 }} />
+          <LanguagePicker />
         </Card>
 
         <Card style={styles.card}>

@@ -1,19 +1,27 @@
-import { Redirect, Tabs } from 'expo-router';
-import { Text } from 'react-native';
-import { Colors, Typography } from '../../src/constants/theme';
+import { Redirect, Tabs, router, usePathname } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
+import { Colors, Typography, Spacing } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
 import { useNotificationStore } from '../../src/stores/notificationStore';
 import { useAuthStore } from '../../src/stores/authStore';
-import { useEffect } from 'react';
+import { useI18n } from '../../src/hooks/useI18n';
+import { PortalSidebar, SidebarItem } from '../../src/components/ui/PortalSidebar';
 
-// Deep links into the tenant tabs should keep Home underneath.
 export const unstable_settings = { anchor: 'home' };
 
 export default function TenantLayout() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
-  const { user, role } = useAuthStore();
+  const { user, role, profile, signOut } = useAuthStore();
   const { unreadCount, fetchNotifications, subscribeToNotifications } = useNotificationStore();
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -24,58 +32,66 @@ export default function TenantLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  const TAB_ICON: Record<string, { active: string; inactive: string; label: string }> = {
-    home:       { active: '🏠', inactive: '🏠', label: 'Home' },
-    rent:       { active: '💰', inactive: '💰', label: 'Rent' },
-    complaints: { active: '🛠️', inactive: '🛠️', label: 'Complaints' },
-    requests:   { active: '📋', inactive: '📋', label: 'Requests' },
-    presence:   { active: '👥', inactive: '👥', label: 'Presence' },
-    notices:    { active: '📢', inactive: '📢', label: 'Notices' },
-    profile:    { active: '👤', inactive: '👤', label: 'Profile' },
+  if (role && role !== 'tenant') return <Redirect href="/" />;
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await queryClient.invalidateQueries();
+      if (user) await fetchNotifications(user.id);
+    } finally { setRefreshing(false); }
   };
 
-  // Only tenants belong in /tenant. Owners and wardens get routed by role.
-  if (role && role !== 'tenant') {
-    return <Redirect href="/" />;
-  }
+  const nav = (path: string) => router.push(path as any);
+  const isActive = (key: string) => pathname === `/tenant/${key}` || pathname === `/tenant/${key}/`;
+  const items: SidebarItem[] = [
+    { key: 'home', label: t('home'), icon: '🏠', active: isActive('home'), onPress: () => nav('/tenant/home') },
+    { key: 'rent', label: t('rent'), icon: '💳', active: isActive('rent'), onPress: () => nav('/tenant/rent') },
+    { key: 'presence', label: t('presence'), icon: '📍', active: isActive('presence'), onPress: () => nav('/tenant/presence') },
+    { key: 'complaints', label: t('complaints'), icon: '🔧', active: isActive('complaints'), onPress: () => nav('/tenant/complaints') },
+    { key: 'requests', label: t('requests'), icon: '📝', active: isActive('requests'), onPress: () => nav('/tenant/requests') },
+    { key: 'notices', label: t('notices'), icon: '📢', active: isActive('notices'), onPress: () => nav('/tenant/notices') },
+    { key: 'profile', label: t('profile'), icon: '👤', active: isActive('profile'), badge: unreadCount > 0 ? unreadCount : undefined, onPress: () => nav('/tenant/profile') },
+  ];
 
   return (
-    <Tabs
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarStyle: {
-          backgroundColor: theme.tabBar,
-          borderTopColor: theme.tabBarBorder,
-          borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 8,
-        },
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: theme.textMuted,
-        tabBarLabelStyle: {
-          fontFamily: Typography.fontFamily.medium,
-          fontSize: 10,
-        },
-        tabBarIcon: ({ focused }) => (
-          <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.6 }}>
-            {TAB_ICON[route.name]?.active ?? '•'}
-          </Text>
-        ),
-      })}
-    >
-      <Tabs.Screen name="home" options={{ title: 'Home' }} />
-      <Tabs.Screen name="rent" options={{ title: 'Rent' }} />
-      <Tabs.Screen name="complaints" options={{ title: 'Complaints' }} />
-      <Tabs.Screen name="requests" options={{ title: 'Requests' }} />
-      <Tabs.Screen name="presence" options={{ title: 'Presence' }} />
-      <Tabs.Screen name="notices" options={{ title: 'Notices' }} />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarBadge: unreadCount > 0 ? unreadCount : undefined,
-        }}
-      />
-    </Tabs>
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <SafeAreaView edges={['top']} style={{ backgroundColor: theme.card }}>
+        <View style={[styles.topBar, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
+          <TouchableOpacity onPress={() => setMenuOpen(true)} style={styles.menuBtn}><Text style={[styles.menuIcon, { color: theme.text }]}>☰</Text></TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.topTitle, { color: theme.text }]} numberOfLines={1}>AVTAR PG</Text>
+            <Text style={[styles.topSub, { color: theme.textSecondary }]} numberOfLines={1}>{t('tenantPortal')}</Text>
+          </View>
+          <TouchableOpacity onPress={onRefresh} style={styles.menuBtn}><Text style={[styles.menuIcon, { color: theme.primary }]}>{refreshing ? '…' : '⟳'}</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/notifications' as any)} style={styles.menuBtn}>
+            <Text style={[styles.menuIcon, { color: theme.text }]}>🔔</Text>
+            {unreadCount > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text></View> : null}
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+      <PortalSidebar visible={menuOpen} onClose={() => setMenuOpen(false)} title={profile?.full_name || t('tenantPortal')} subtitle={profile?.email || ''} items={items} footer={<TouchableOpacity onPress={() => { setMenuOpen(false); signOut(); }} style={styles.logoutBtn}><Text style={styles.logoutText}>Logout</Text></TouchableOpacity>} />
+      <Tabs screenOptions={{ headerShown: false, tabBarStyle: { display: 'none' } }}>
+        <Tabs.Screen name="home" />
+        <Tabs.Screen name="rent" />
+        <Tabs.Screen name="presence" />
+        <Tabs.Screen name="complaints" />
+        <Tabs.Screen name="requests" />
+        <Tabs.Screen name="notices" />
+        <Tabs.Screen name="profile" />
+      </Tabs>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  topBar: { height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.sm, borderBottomWidth: 1 },
+  menuBtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  menuIcon: { fontSize: 22 },
+  topTitle: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.base },
+  topSub: { fontFamily: Typography.fontFamily.regular, fontSize: 11 },
+  badge: { position: 'absolute', top: 4, right: 2, backgroundColor: Colors.error, minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  badgeText: { color: '#FFF', fontSize: 9, fontFamily: Typography.fontFamily.bold },
+  logoutBtn: { backgroundColor: Colors.error + '15', padding: Spacing.md, borderRadius: 10, alignItems: 'center' },
+  logoutText: { color: Colors.error, fontFamily: Typography.fontFamily.semiBold, fontSize: Typography.size.sm },
+});

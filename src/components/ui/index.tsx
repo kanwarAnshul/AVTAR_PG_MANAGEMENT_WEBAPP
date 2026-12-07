@@ -8,42 +8,72 @@ import {
   TouchableWithoutFeedback,
   ViewStyle,
 } from 'react-native';
+import { router } from 'expo-router';
 import { Colors, Typography, BorderRadius, Spacing, Shadows } from '../../constants/theme';
 import { useThemeStore } from '../../stores/themeStore';
 import { Button } from './Button';
 
-// ——— Screen Header ———
 interface ScreenHeaderProps {
   title: string;
   subtitle?: string;
   right?: React.ReactNode;
   left?: React.ReactNode;
   style?: ViewStyle;
+  showBack?: boolean;
+  onBack?: () => void;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  onMenu?: () => void;
 }
 
 export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
-  title, subtitle, right, left, style,
+  title, subtitle, right, left, style, showBack, onBack, onRefresh, refreshing, onMenu,
 }) => {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
 
+  const canGoBack = showBack ?? router.canGoBack();
+  const handleBack = () => {
+    if (onBack) return onBack();
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+
   return (
     <View style={[styles.header, { backgroundColor: theme.background, borderBottomColor: theme.border }, style]}>
-      {left && <View style={styles.headerLeft}>{left}</View>}
+      <View style={styles.headerLeft}>
+        {onMenu ? (
+          <TouchableOpacity onPress={onMenu} style={styles.iconBtn} accessibilityLabel="Open menu">
+            <Text style={[styles.iconText, { color: theme.text }]}>☰</Text>
+          </TouchableOpacity>
+        ) : null}
+        {canGoBack ? (
+          <TouchableOpacity onPress={handleBack} style={styles.iconBtn} accessibilityLabel="Go back">
+            <Text style={[styles.iconText, { color: theme.text }]}>←</Text>
+          </TouchableOpacity>
+        ) : null}
+        {left}
+      </View>
       <View style={styles.headerCenter}>
         <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-        {subtitle && (
+        {subtitle ? (
           <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]} numberOfLines={1}>
             {subtitle}
           </Text>
-        )}
+        ) : null}
       </View>
-      {right && <View style={styles.headerRight}>{right}</View>}
+      <View style={styles.headerRight}>
+        {onRefresh ? (
+          <TouchableOpacity onPress={onRefresh} style={styles.iconBtn} accessibilityLabel="Refresh">
+            <Text style={[styles.iconText, { color: theme.primary }]}>{refreshing ? '…' : '⟳'}</Text>
+          </TouchableOpacity>
+        ) : null}
+        {right}
+      </View>
     </View>
   );
 };
 
-// ——— Empty State ———
 interface EmptyStateProps {
   icon: string;
   title: string;
@@ -51,9 +81,7 @@ interface EmptyStateProps {
   action?: { label: string; onPress: () => void };
 }
 
-export const EmptyState: React.FC<EmptyStateProps> = ({
-  icon, title, description, action,
-}) => {
+export const EmptyState: React.FC<EmptyStateProps> = ({ icon, title, description, action }) => {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
 
@@ -61,38 +89,25 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     <View style={styles.emptyState}>
       <Text style={styles.emptyIcon}>{icon}</Text>
       <Text style={[styles.emptyTitle, { color: theme.text }]}>{title}</Text>
-      {description && (
-        <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{description}</Text>
-      )}
-      {action && (
-        <Button
-          title={action.label}
-          onPress={action.onPress}
-          size="md"
-          fullWidth={false}
-          style={{ marginTop: Spacing.base }}
-        />
-      )}
+      {description ? <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>{description}</Text> : null}
+      {action ? (
+        <Button title={action.label} onPress={action.onPress} size="md" fullWidth={false} style={{ marginTop: Spacing.base }} />
+      ) : null}
     </View>
   );
 };
 
-// ——— Loading Spinner ———
 export const LoadingView: React.FC<{ message?: string }> = ({ message }) => {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
-
   return (
     <View style={[styles.loading, { backgroundColor: theme.background }]}>
       <Text style={styles.loadingIcon}>⏳</Text>
-      <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-        {message ?? 'Loading...'}
-      </Text>
+      <Text style={[styles.loadingText, { color: theme.textSecondary }]}>{message ?? 'Loading...'}</Text>
     </View>
   );
 };
 
-// ——— Confirm Dialog ———
 interface ConfirmDialogProps {
   visible: boolean;
   title: string;
@@ -111,7 +126,6 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 }) => {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
-
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <TouchableWithoutFeedback onPress={onCancel}>
@@ -121,19 +135,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               <Text style={[styles.dialogTitle, { color: theme.text }]}>{title}</Text>
               <Text style={[styles.dialogMessage, { color: theme.textSecondary }]}>{message}</Text>
               <View style={styles.dialogActions}>
-                <Button
-                  title={cancelLabel}
-                  variant="secondary"
-                  onPress={onCancel}
-                  style={{ flex: 1, marginRight: Spacing.sm }}
-                />
-                <Button
-                  title={confirmLabel}
-                  variant={variant}
-                  onPress={onConfirm}
-                  isLoading={isLoading}
-                  style={{ flex: 1 }}
-                />
+                <Button title={cancelLabel} variant="secondary" onPress={onCancel} style={{ flex: 1, marginRight: Spacing.sm }} />
+                <Button title={confirmLabel} variant={variant} onPress={onConfirm} isLoading={isLoading} style={{ flex: 1 }} />
               </View>
             </View>
           </TouchableWithoutFeedback>
@@ -143,7 +146,6 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   );
 };
 
-// ——— Notification Bell ———
 interface NotificationBellProps {
   count: number;
   onPress: () => void;
@@ -152,10 +154,9 @@ interface NotificationBellProps {
 export const NotificationBell: React.FC<NotificationBellProps> = ({ count, onPress }) => {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
-
   return (
     <TouchableOpacity onPress={onPress} style={styles.bell}>
-      <Text style={{ fontSize: 22 }}>🔔</Text>
+      <Text style={{ fontSize: 22, color: theme.text }}>🔔</Text>
       {count > 0 && (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
@@ -166,98 +167,27 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ count, onPre
 };
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-  },
-  headerLeft: { marginRight: Spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, borderBottomWidth: 1, minHeight: 60 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', marginRight: Spacing.sm, minWidth: 40 },
   headerCenter: { flex: 1 },
-  headerRight: { marginLeft: Spacing.sm },
-  headerTitle: {
-    fontFamily: Typography.fontFamily.bold,
-    fontSize: Typography.size.lg,
-  },
-  headerSubtitle: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: Typography.size.sm,
-    marginTop: 1,
-  },
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing['3xl'],
-  },
+  headerRight: { flexDirection: 'row', alignItems: 'center', marginLeft: Spacing.sm },
+  iconBtn: { padding: Spacing.xs, marginRight: 4, minWidth: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
+  iconText: { fontSize: 22, fontWeight: '600' },
+  headerTitle: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.lg },
+  headerSubtitle: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.sm, marginTop: 1 },
+  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing['3xl'] },
   emptyIcon: { fontSize: 56, marginBottom: Spacing.base },
-  emptyTitle: {
-    fontFamily: Typography.fontFamily.semiBold,
-    fontSize: Typography.size.lg,
-    textAlign: 'center',
-    marginBottom: Spacing.sm,
-  },
-  emptyDesc: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: Typography.size.base,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  emptyTitle: { fontFamily: Typography.fontFamily.semiBold, fontSize: Typography.size.lg, textAlign: 'center', marginBottom: Spacing.sm },
+  emptyDesc: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.base, textAlign: 'center', lineHeight: 22 },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingIcon: { fontSize: 48, marginBottom: Spacing.md },
-  loadingText: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: Typography.size.base,
-  },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Spacing.xl,
-  },
-  dialog: {
-    width: '100%',
-    borderRadius: BorderRadius['2xl'],
-    padding: Spacing.xl,
-  },
-  dialogTitle: {
-    fontFamily: Typography.fontFamily.bold,
-    fontSize: Typography.size.lg,
-    marginBottom: Spacing.sm,
-  },
-  dialogMessage: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: Typography.size.base,
-    lineHeight: 22,
-    marginBottom: Spacing.xl,
-  },
-  dialogActions: {
-    flexDirection: 'row',
-  },
-  bell: {
-    padding: Spacing.sm,
-    position: 'relative',
-  },
-  badge: {
-    position: 'absolute',
-    top: 2,
-    right: 2,
-    backgroundColor: Colors.error,
-    borderRadius: BorderRadius.full,
-    minWidth: 18,
-    height: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: {
-    color: '#FFF',
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-  },
+  loadingText: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.base },
+  modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.xl },
+  dialog: { width: '100%', borderRadius: BorderRadius['2xl'], padding: Spacing.xl },
+  dialogTitle: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.lg, marginBottom: Spacing.sm },
+  dialogMessage: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.base, lineHeight: 22, marginBottom: Spacing.xl },
+  dialogActions: { flexDirection: 'row' },
+  bell: { padding: Spacing.sm, position: 'relative' },
+  badge: { position: 'absolute', top: 2, right: 2, backgroundColor: Colors.error, borderRadius: BorderRadius.full, minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#FFF', fontSize: 10, fontFamily: Typography.fontFamily.bold },
 });
-

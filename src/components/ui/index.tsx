@@ -32,11 +32,23 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
 
-  const canGoBack = showBack ?? router.canGoBack();
+  let canGoBack = !!showBack;
+  if (showBack === undefined) {
+    try {
+      canGoBack = router.canGoBack();
+    } catch {
+      canGoBack = false;
+    }
+  }
   const handleBack = () => {
     if (onBack) return onBack();
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
+    try {
+      if (router.canGoBack()) {
+        router.back();
+        return;
+      }
+    } catch {}
+    router.replace('/');
   };
 
   return (

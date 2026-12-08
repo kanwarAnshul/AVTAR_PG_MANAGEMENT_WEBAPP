@@ -51,24 +51,24 @@ export const buildReceiptHtml = (data: ReceiptData): string => {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <style>
     @page { margin: 18px; }
-    body { font-family: Helvetica, Arial, sans-serif; color: #1c2116; padding: 24px; }
-    .header { text-align: center; border-bottom: 3px solid #4F5E28; padding-bottom: 14px; margin-bottom: 20px; }
-    .brand { font-size: 26px; font-weight: bold; color: #4F5E28; letter-spacing: 1px; }
-    .sub { font-size: 12px; color: #5C6450; margin-top: 4px; }
+    body { font-family: Helvetica, Arial, sans-serif; color: #0F172A; padding: 24px; }
+    .header { text-align: center; border-bottom: 3px solid #4F46E5; padding-bottom: 14px; margin-bottom: 20px; }
+    .brand { font-size: 26px; font-weight: bold; color: #4F46E5; letter-spacing: 1px; }
+    .sub { font-size: 12px; color: #64748B; margin-top: 4px; }
     .title { font-size: 16px; font-weight: bold; color: #B45309; margin-top: 10px; letter-spacing: 2px; }
     .meta { width: 100%; margin-bottom: 16px; }
     .meta td { padding: 5px 0; font-size: 13px; }
     .meta .label { color: #6B7280; }
-    .box { border: 1px solid #DCE1CC; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; background: #FAFBF6; }
-    .box h3 { margin: 0 0 10px; font-size: 12px; color: #4F5E28; letter-spacing: 1px; }
+    .box { border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; background: #F8FAFC; }
+    .box h3 { margin: 0 0 10px; font-size: 12px; color: #4F46E5; letter-spacing: 1px; }
     table.lines { width: 100%; border-collapse: collapse; }
-    table.lines th, table.lines td { border-bottom: 1px solid #E5E9D9; padding: 9px 6px; text-align: left; font-size: 13px; }
+    table.lines th, table.lines td { border-bottom: 1px solid #E2E8F0; padding: 9px 6px; text-align: left; font-size: 13px; }
     table.lines th { color: #6B7280; font-size: 11px; letter-spacing: 1px; }
     .amount { text-align: right; font-weight: bold; }
-    .total { background: #EFF1E6; font-weight: bold; }
+    .total { background: #EEF2FF; font-weight: bold; }
     .thanks { margin-top: 22px; font-size: 13px; }
-    .sign { margin-top: 46px; border-top: 1px solid #9CA38B; padding-top: 8px; font-size: 12px; color: #5C6450; }
-    .footer { margin-top: 26px; text-align: center; font-size: 10px; color: #7A806F; line-height: 16px; }
+    .sign { margin-top: 46px; border-top: 1px solid #CBD5E1; padding-top: 8px; font-size: 12px; color: #64748B; }
+    .footer { margin-top: 26px; text-align: center; font-size: 10px; color: #94A3B8; line-height: 16px; }
   </style>
 </head>
 <body>

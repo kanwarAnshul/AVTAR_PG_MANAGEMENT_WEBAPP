@@ -1,14 +1,6 @@
 import React from 'react';
-import {
-  TouchableOpacity,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  ViewStyle,
-  TextStyle,
-  StyleProp,
-  TouchableOpacityProps,
-} from 'react-native';
+import { TouchableOpacity, StyleSheet, ActivityIndicator, ViewStyle, TextStyle, StyleProp, TouchableOpacityProps } from 'react-native';
+import Text from './AppText';
 import { Colors, Typography, BorderRadius, Spacing, Shadows } from '../../constants/theme';
 import { useThemeStore } from '../../stores/themeStore';
 
@@ -46,19 +38,24 @@ export const Button: React.FC<ButtonProps> = ({
   const getVariantStyles = (): { bg: string; text: string; border?: string } => {
     switch (variant) {
       case 'primary':
-        // Fill colour: white text sits on it (7.08:1)
+        // Royal indigo fill with white text.
         return { bg: Colors.primary, text: '#FFFFFF' };
       case 'secondary':
-        return { bg: isDark ? Colors.dark.surfaceAlt : Colors.light.surfaceAlt, text: theme.text };
+        // Indigo-tinted supporting action.
+        return {
+          bg: isDark ? '#312E81' : Colors.primaryLight,
+          text: isDark ? '#C7D2FE' : Colors.primary,
+        };
       case 'outline':
         // Text/border on the screen background -> use the theme-aware tone
         return { bg: 'transparent', text: theme.primary, border: theme.primary };
       case 'ghost':
         return { bg: 'transparent', text: theme.primary };
       case 'danger':
-        return { bg: Colors.error, text: '#FFFFFF' };
+        // Darker rose keeps white label text at AA contrast.
+        return { bg: '#E11D48', text: '#FFFFFF' };
       case 'success':
-        return { bg: Colors.success, text: '#FFFFFF' };
+        return { bg: '#059669', text: '#FFFFFF' };
     }
   };
 

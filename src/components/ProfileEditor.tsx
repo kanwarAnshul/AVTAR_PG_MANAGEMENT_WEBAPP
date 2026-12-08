@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { View, StyleSheet, Alert, Image } from 'react-native';
+import Text from './ui/AppText';
 import * as ImagePicker from 'expo-image-picker';
-import { Colors, Typography, Spacing, BorderRadius } from '../constants/theme';
+import { Colors, Typography, Spacing } from '../constants/theme';
 import { useThemeStore } from '../stores/themeStore';
 import { useAuthStore } from '../stores/authStore';
 import { supabase, uploadFile, isSupabaseConfigured } from '../lib/supabase';
@@ -9,7 +10,6 @@ import { friendlyDbError } from '../utils/helpers';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
-import { Image } from 'react-native';
 
 interface ProfileEditorProps {
   /** Tenants get a one-time profile: only password + photo remain editable. */

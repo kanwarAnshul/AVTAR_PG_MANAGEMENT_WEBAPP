@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Animated, Dimensions } from 'react-native';
-import { Spacing } from '../constants/theme';
+import { View, StyleSheet, Animated, Dimensions } from 'react-native';
+import Text from './ui/AppText';
+import { Spacing, BorderRadius, Typography } from '../constants/theme';
 import { useIsOnline } from '../hooks/useOffline';
 
 const { width } = Dimensions.get('window');
@@ -75,7 +76,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     backgroundColor: '#7F1D1D',
-    borderRadius: 14,
+    borderRadius: BorderRadius.lg,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
     borderWidth: 1,
@@ -88,8 +89,8 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
   },
   dot: { color: '#FCA5A5', fontSize: 12 },
-  title: { color: '#FEF2F2', fontWeight: '700', fontSize: 13 },
-  subtitle: { color: '#FECACA', fontSize: 11, marginTop: 1 },
+  title: { color: '#FEF2F2', fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.sm },
+  subtitle: { color: '#FECACA', fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.xs, marginTop: 1 },
   icon: { fontSize: 20 },
 });
 

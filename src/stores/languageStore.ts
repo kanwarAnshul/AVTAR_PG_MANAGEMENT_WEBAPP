@@ -34,7 +34,10 @@ interface LanguageState {
 }
 
 export const useLanguageStore = create<LanguageState>((set, get) => ({
-  language: 'en',
+  // Read persisted language synchronously at module load. Expo Router can
+  // render a route chunk before the root layout's hydration effect runs, so
+  // starting at 'en' would flash/keep English after a reload.
+  language: readStoredLanguage(),
   setLanguage: (lang) => {
     writeStoredLanguage(lang);
     set({ language: lang });

@@ -2,7 +2,16 @@
 // Utility Helpers
 // ============================================================
 
-import { format, formatDistanceToNow, parseISO } from 'date-fns';
+import { format, parseISO } from 'date-fns';
+import { useLanguageStore } from '../stores/languageStore';
+
+const intlLocale = () => {
+  const language = useLanguageStore.getState().language;
+  if (language === 'hi' || language === 'hr') return 'hi-IN';
+  if (language === 'pa') return 'pa-IN';
+  if (language === 'mr') return 'mr-IN';
+  return 'en-IN';
+};
 
 // Currency
 export const paiseToRupees = (paise: number): number => paise / 100;
@@ -25,7 +34,25 @@ export const formatCurrency = (paise: number, compact = false): string => {
 // Dates
 export const formatDate = (dateStr: string, fmt = 'dd MMM yyyy'): string => {
   try {
-    return format(parseISO(dateStr), fmt);
+    const date = parseISO(dateStr);
+
+    // Machine keys (CSV, inputs) must stay stable — never localize these.
+    if (fmt === 'yyyy-MM-dd' || fmt === 'yyyy-MM-dd HH:mm:ss') {
+      return format(date, fmt);
+    }
+
+    const options: Intl.DateTimeFormatOptions = {};
+    if (/dd|d/.test(fmt)) options.day = '2-digit';
+    if (fmt.includes('MMMM')) options.month = 'long';
+    else if (fmt.includes('MMM')) options.month = 'short';
+    if (fmt.includes('yyyy') || fmt.includes('yy')) options.year = 'numeric';
+    if (fmt.includes('hh') || fmt.includes('HH')) {
+      options.hour = '2-digit';
+      options.minute = '2-digit';
+    }
+
+    if (!Object.keys(options).length) return format(date, fmt);
+    return new Intl.DateTimeFormat(intlLocale(), options).format(date);
   } catch {
     return dateStr;
   }
@@ -33,7 +60,25 @@ export const formatDate = (dateStr: string, fmt = 'dd MMM yyyy'): string => {
 
 export const formatRelativeTime = (dateStr: string): string => {
   try {
-    return formatDistanceToNow(parseISO(dateStr), { addSuffix: true });
+    const date = parseISO(dateStr);
+    const seconds = (date.getTime() - Date.now()) / 1000;
+    const formatter = new Intl.RelativeTimeFormat(intlLocale(), { numeric: 'auto' });
+    const ranges: [Intl.RelativeTimeFormatUnit, number][] = [
+      ['year', 60 * 60 * 24 * 365],
+      ['month', 60 * 60 * 24 * 30],
+      ['week', 60 * 60 * 24 * 7],
+      ['day', 60 * 60 * 24],
+      ['hour', 60 * 60],
+      ['minute', 60],
+      ['second', 1],
+    ];
+
+    for (const [unit, secondsInUnit] of ranges) {
+      if (Math.abs(seconds) >= secondsInUnit || unit === 'second') {
+        return formatter.format(Math.round(seconds / secondsInUnit), unit);
+      }
+    }
+    return formatter.format(0, 'second');
   } catch {
     return dateStr;
   }
@@ -43,7 +88,7 @@ export const getBillingPeriodLabel = (period: string): string => {
   try {
     const [year, month] = period.split('-');
     const date = new Date(parseInt(year), parseInt(month) - 1, 1);
-    return format(date, 'MMMM yyyy');
+    return new Intl.DateTimeFormat(intlLocale(), { month: 'long', year: 'numeric' }).format(date);
   } catch {
     return period;
   }
@@ -168,33 +213,34 @@ export const friendlyDbError = (err: unknown): string => {
 // Olive & Ember palette.
 export const getStatusColor = (status: string): { bg: string; text: string } => {
   const map: Record<string, { bg: string; text: string }> = {
-    pending:     { bg: '#FBF0D6', text: '#8A6111' },
-    approved:    { bg: '#E4F0DC', text: '#3D6B2A' },
-    rejected:    { bg: '#FBE3E1', text: '#9B2C22' },
-    resubmission:{ bg: '#E6EFF3', text: '#2A5F7C' },
-    open:        { bg: '#FBF0D6', text: '#8A6111' },
-    in_progress: { bg: '#E8EDD4', text: '#3F4C1C' },
-    resolved:    { bg: '#E4F0DC', text: '#3D6B2A' },
-    closed:      { bg: '#EFF1E6', text: '#4A5140' },
-    available:   { bg: '#E4F0DC', text: '#3D6B2A' },
-    occupied:    { bg: '#FBE3E1', text: '#9B2C22' },
-    maintenance: { bg: '#FBF0D6', text: '#8A6111' },
-    paid:        { bg: '#E4F0DC', text: '#3D6B2A' },
-    partial:     { bg: '#FBF0D6', text: '#8A6111' },
-    overdue:     { bg: '#FBE3E1', text: '#9B2C22' },
-    draft:       { bg: '#EFF1E6', text: '#4A5140' },
-    sent:        { bg: '#E6EFF3', text: '#2A5F7C' },
-    active:      { bg: '#E4F0DC', text: '#3D6B2A' },
-    checked_out: { bg: '#EFF1E6', text: '#4A5140' },
-    present:     { bg: '#E4F0DC', text: '#3D6B2A' },
-    absent:      { bg: '#FBE3E1', text: '#9B2C22' },
-    fine:        { bg: '#FBE3E1', text: '#9B2C22' },
-    low:         { bg: '#E4F0DC', text: '#3D6B2A' },
-    medium:      { bg: '#FBF0D6', text: '#8A6111' },
-    high:        { bg: '#FBEBDD', text: '#9A4A12' },
-    urgent:      { bg: '#FBE3E1', text: '#9B2C22' },
+    pending:      { bg: '#FFFBEB', text: '#B45309' },
+    approved:     { bg: '#ECFDF5', text: '#047857' },
+    rejected:     { bg: '#FFF1F2', text: '#BE123C' },
+    resubmission: { bg: '#EFF6FF', text: '#1D4ED8' },
+    open:         { bg: '#FFFBEB', text: '#B45309' },
+    in_progress:  { bg: '#EFF6FF', text: '#1D4ED8' },
+    resolved:     { bg: '#ECFDF5', text: '#047857' },
+    closed:       { bg: '#F1F5F9', text: '#475569' },
+    available:    { bg: '#ECFDF5', text: '#047857' },
+    occupied:     { bg: '#EEF2FF', text: '#3730A3' },
+    maintenance:  { bg: '#FFF7ED', text: '#C2410C' },
+    paid:         { bg: '#ECFDF5', text: '#047857' },
+    partial:      { bg: '#FFFBEB', text: '#B45309' },
+    overdue:      { bg: '#FFF1F2', text: '#BE123C' },
+    draft:        { bg: '#F1F5F9', text: '#475569' },
+    sent:         { bg: '#EFF6FF', text: '#1D4ED8' },
+    active:       { bg: '#ECFDF5', text: '#047857' },
+    inactive:     { bg: '#F1F5F9', text: '#475569' },
+    checked_out:  { bg: '#F1F5F9', text: '#475569' },
+    present:      { bg: '#ECFDF5', text: '#047857' },
+    absent:       { bg: '#FFF1F2', text: '#BE123C' },
+    fine:         { bg: '#FFF1F2', text: '#BE123C' },
+    low:          { bg: '#ECFDF5', text: '#047857' },
+    medium:       { bg: '#FFFBEB', text: '#B45309' },
+    high:         { bg: '#FFF7ED', text: '#C2410C' },
+    urgent:       { bg: '#FFF1F2', text: '#BE123C' },
   };
-  return map[status] ?? { bg: '#EFF1E6', text: '#4A5140' };
+  return map[status] ?? { bg: '#F1F5F9', text: '#475569' };
 };
 
 export const capitalize = (s: string): string =>

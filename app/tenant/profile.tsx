@@ -1,13 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Modal,
-  Alert,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Modal, Alert } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -200,8 +193,8 @@ export default function TenantProfileScreen() {
                   status={tenantInfo?.category}
                   color={
                     tenantInfo?.category === 'student'
-                      ? { bg: '#E8EDD4', text: '#3F4C1C' }
-                      : { bg: '#FBEEDA', text: '#8A5A12' }
+                      ? { bg: Colors.studentBg, text: Colors.studentText }
+                      : { bg: Colors.employeeBg, text: Colors.employeeText }
                   }
                   size="sm"
                 />

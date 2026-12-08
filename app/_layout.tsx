@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text } from 'react-native';
-import { Linking } from 'react-native';
+import { View, Linking } from 'react-native';
+import Text from '../src/components/ui/AppText';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import {
@@ -18,12 +18,15 @@ import { useAuthStore } from '../src/stores/authStore';
 import { useThemeStore } from '../src/stores/themeStore';
 import { useLanguageStore } from '../src/stores/languageStore';
 import { useNotificationStore } from '../src/stores/notificationStore';
-import { Colors } from '../src/constants/theme';
 import { OfflineBanner } from '../src/components/OfflineBanner';
 import { useServiceWorker } from '../src/hooks/useServiceWorker';
 import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import { sendDueReminders } from '../src/services/messaging';
 import { supabase } from '../src/lib/supabase';
+import { installAlertTranslation } from '../src/i18n/patchAlert';
+
+// Translate native Alert dialogs (title, message and buttons) as well.
+installAlertTranslation();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -45,7 +48,6 @@ export default function RootLayout() {
   const hydrateLanguage = useLanguageStore((s) => s.hydrate);
   const notificationCount = useNotificationStore((s) => s.notifications.length);
   const latestNotificationId = useNotificationStore((s) => s.notifications[0]?.id);
-  const theme = isDark ? Colors.dark : Colors.light;
   useServiceWorker();
   usePushNotifications(user?.id);
 
@@ -77,7 +79,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     // Fire rent-due reminders (5-day lead) once per app foreground session.
-    if (user) {
+    if (user?.id) {
       sendDueReminders().catch(() => {});
     }
   }, [user?.id]);
@@ -129,10 +131,10 @@ export default function RootLayout() {
   // Continue if fonts are loaded, or if font error occurred, or after 2s safety timeout
   if (!fontsLoaded && !fontError && !timedOut) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#10130D' }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#4F46E5' }}>
         <Text style={{ color: '#FFF', fontSize: 24, marginBottom: 8 }}>🏠</Text>
         <Text style={{ color: '#FFF', fontSize: 18, fontWeight: 'bold' }}>AVTAR SINGH PG</Text>
-        <Text style={{ color: '#A8B396', fontSize: 14, marginTop: 4 }}>Loading application...</Text>
+        <Text style={{ color: '#E0E7FF', fontSize: 14, marginTop: 4 }}>Loading application...</Text>
       </View>
     );
   }

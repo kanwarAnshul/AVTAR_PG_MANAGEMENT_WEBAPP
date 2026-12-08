@@ -9,7 +9,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#10130D"
+      "backgroundColor": "#4F46E5"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -28,7 +28,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#10130D"
+        "backgroundColor": "#4F46E5"
       },
       "package": "com.avtarsingh.pgmanager",
       "versionCode": 1,
@@ -45,7 +45,7 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "metro",
-      "output": "static",
+      "output": "single",
       "name": "AVTAR SINGH PG Manager",
       "shortName": "AVTAR PG"
     },
@@ -55,7 +55,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#4F5E28",
+          "color": "#4F46E5",
           "sounds": [],
           "mode": "production"
         }

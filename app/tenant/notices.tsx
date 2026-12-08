@@ -1,15 +1,10 @@
 import React, { useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  RefreshControl,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../src/lib/supabase';
-import { Colors, Typography, Spacing, BorderRadius } from '../../src/constants/theme';
+import { Colors, Typography, Spacing } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { formatDate } from '../../src/utils/helpers';

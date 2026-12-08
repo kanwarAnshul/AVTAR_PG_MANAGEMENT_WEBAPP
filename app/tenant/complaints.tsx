@@ -1,15 +1,6 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  Alert,
-  Modal,
-  Image,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Alert, Modal, Image } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
@@ -42,7 +33,7 @@ export default function TenantComplaintsScreen() {
   const [selectedCategory, setSelectedCategory] = useState(COMPLAINT_CATEGORIES[0].value);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<'low' | 'medium' | 'high' | 'urgent'>('medium');
+  const [priority] = useState<'low' | 'medium' | 'high' | 'urgent'>('medium');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -186,7 +177,7 @@ export default function TenantComplaintsScreen() {
               ) : null}
 
               {c.resolution_note ? (
-                <View style={[styles.resolutionBox, { backgroundColor: isDark ? '#1E2417' : '#EFF1E6', borderColor: theme.border }]}>
+                <View style={[styles.resolutionBox, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9', borderColor: theme.border }]}>
                   <Text style={[styles.resolutionTitle, { color: theme.success }]}>✓ Resolution Note:</Text>
                   <Text style={[styles.resolutionText, { color: theme.textSecondary }]}>{c.resolution_note}</Text>
                 </View>

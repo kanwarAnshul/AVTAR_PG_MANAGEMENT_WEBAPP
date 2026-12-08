@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
-import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  KeyboardAvoidingView, Platform, Alert, Image,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, Alert, Image } from 'react-native';
+import Text from '../../../src/components/ui/AppText';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useForm, Controller } from 'react-hook-form';
@@ -11,7 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase, uploadFile } from '../../../src/lib/supabase';
 import { friendlyDbError } from '../../../src/utils/helpers';
-import { Colors, Typography, Spacing, BorderRadius, MAX_IMAGE_SIZE_BYTES, IMAGE_COMPRESS_SIZE, IMAGE_COMPRESS_QUALITY, ADDRESS_PROOF_TYPES } from '../../../src/constants/theme';
+import { Colors, Typography, Spacing, BorderRadius, MAX_IMAGE_SIZE_BYTES, IMAGE_COMPRESS_QUALITY, ADDRESS_PROOF_TYPES } from '../../../src/constants/theme';
 import { useThemeStore } from '../../../src/stores/themeStore';
 import { Button } from '../../../src/components/ui/Button';
 import { Input } from '../../../src/components/ui/Input';
@@ -50,7 +48,7 @@ export default function StudentRegisterScreen() {
   const [addressProofType, setAddressProofType] = useState('');
   const [formError, setFormError] = useState('');
 
-  const { control, handleSubmit, formState: { errors }, getValues, trigger } = useForm<FormData>({
+  const { control, handleSubmit, formState: { errors }, trigger } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
 

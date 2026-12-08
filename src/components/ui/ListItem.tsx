@@ -1,12 +1,6 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ViewStyle,
-  StyleProp,
-} from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ViewStyle, StyleProp } from 'react-native';
+import Text from './AppText';
 import { Colors, Typography, BorderRadius, Spacing, Shadows } from '../../constants/theme';
 import { useThemeStore } from '../../stores/themeStore';
 

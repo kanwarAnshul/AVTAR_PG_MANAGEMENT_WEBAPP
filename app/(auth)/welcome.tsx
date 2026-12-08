@@ -1,12 +1,6 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Dimensions,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '../../src/constants/theme';
@@ -14,6 +8,7 @@ import { useThemeStore } from '../../src/stores/themeStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { isSupabaseConfigured } from '../../src/lib/supabase';
 import { Button } from '../../src/components/ui/Button';
+import { LanguagePicker } from '../../src/components/LanguagePicker';
 
 const { width, height } = Dimensions.get('window');
 
@@ -95,11 +90,17 @@ export default function WelcomeScreen() {
             ))}
           </View>
 
+          {/* Language is selectable before login so the whole app opens in
+              the tenant/owner's preferred language. */}
+          <View style={[styles.languageCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <LanguagePicker />
+          </View>
+
           {/* Live-data config guard */}
           {(!isSupabaseConfigured || configError) && (
-            <View style={[styles.configWarn, { backgroundColor: isDark ? '#2A1B19' : '#FBE3E1', borderColor: isDark ? '#4A2C28' : '#F3C9C4' }]}>
-              <Text style={[styles.configWarnTitle, { color: isDark ? '#E07066' : '#9B2C22' }]}>⚠️ Live data not connected</Text>
-              <Text style={[styles.configWarnSub, { color: isDark ? '#C4675E' : '#7F2D24' }]}>
+            <View style={[styles.configWarn, { backgroundColor: isDark ? '#4C0519' : '#FFF1F2', borderColor: isDark ? '#881337' : '#FECDD3' }]}>
+              <Text style={[styles.configWarnTitle, { color: isDark ? '#FB7185' : '#BE123C' }]}>⚠️ Live data not connected</Text>
+              <Text style={[styles.configWarnSub, { color: isDark ? '#FDA4AF' : '#9F1239' }]}>
                 {configError ?? 'Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in .env, then restart the app.'}
               </Text>
             </View>
@@ -136,7 +137,7 @@ export default function WelcomeScreen() {
             Protected by Supabase Row-Level-Security & AES-256 Storage
           </Text>
           <Text style={[styles.footer, { color: theme.textMuted, marginTop: 2 }]}>
-            Theme: {preference === 'system' ? 'Following your device' : preference} · Tap ☀️ / 🌙 to change
+            {`Theme: ${preference === 'system' ? 'Following your device' : preference} · Tap ☀️ / 🌙 to change`}
           </Text>
         </ScrollView>
       </SafeAreaView>
@@ -278,6 +279,13 @@ const styles = StyleSheet.create({
   featureLabel: {
     fontFamily: Typography.fontFamily.medium,
     fontSize: Typography.size.sm,
+  },
+  languageCard: {
+    width: '100%',
+    borderWidth: 1,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.base,
+    marginBottom: Spacing.xl,
   },
   demoSection: {
     width: '100%',

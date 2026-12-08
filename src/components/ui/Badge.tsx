@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Colors, Typography, BorderRadius, Spacing } from '../../constants/theme';
+import { View, StyleSheet } from 'react-native';
+import Text from './AppText';
+import { Typography, BorderRadius, Spacing } from '../../constants/theme';
 import { getStatusColor, capitalize } from '../../utils/helpers';
 
 interface BadgeProps {

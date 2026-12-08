@@ -1,6 +1,7 @@
 import { Redirect, Tabs, router, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { Colors, Typography, Spacing } from '../../src/constants/theme';

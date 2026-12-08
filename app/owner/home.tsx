@@ -1,14 +1,6 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  RefreshControl,
-  TouchableOpacity,
-  Dimensions,
-  Alert,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Dimensions, Alert } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -16,10 +8,9 @@ import { supabase } from '../../src/lib/supabase';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
 import { useAuthStore } from '../../src/stores/authStore';
-import { useNotificationStore } from '../../src/stores/notificationStore';
 import { formatCurrency, occupancyPercent } from '../../src/utils/helpers';
 import { Card } from '../../src/components/ui/Card';
-import { NotificationBell, LoadingView } from '../../src/components/ui';
+import { LoadingView } from '../../src/components/ui';
 
 const { width } = Dimensions.get('window');
 
@@ -27,7 +18,6 @@ export default function OwnerHomeScreen() {
   const { isDark, toggleTheme } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
   const { profile, user } = useAuthStore();
-  const { unreadCount } = useNotificationStore();
   const [rulesPromptDismissed, setRulesPromptDismissed] = useState(false);
 
   const { data: stats, isLoading, isError, error, refetch, isRefetching } = useQuery({
@@ -141,7 +131,7 @@ export default function OwnerHomeScreen() {
           <TouchableOpacity onPress={toggleTheme} style={styles.iconBtn}>
             <Text style={{ fontSize: 18 }}>{isDark ? '☀️' : '🌙'}</Text>
           </TouchableOpacity>
-          <NotificationBell count={unreadCount} onPress={() => router.push('/notifications')} />
+
         </View>
       </View>
 

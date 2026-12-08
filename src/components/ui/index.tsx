@@ -1,13 +1,6 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  ViewStyle,
-} from 'react-native';
+import { View, StyleSheet, Modal, TouchableOpacity, TouchableWithoutFeedback, ViewStyle } from 'react-native';
+import Text from './AppText';
 import { router } from 'expo-router';
 import { Colors, Typography, BorderRadius, Spacing, Shadows } from '../../constants/theme';
 import { useThemeStore } from '../../stores/themeStore';
@@ -52,7 +45,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   };
 
   return (
-    <View style={[styles.header, { backgroundColor: theme.background, borderBottomColor: theme.border }, style]}>
+    <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }, style]}>
       <View style={styles.headerLeft}>
         {onMenu ? (
           <TouchableOpacity onPress={onMenu} style={styles.iconBtn} accessibilityLabel="Open menu">
@@ -167,10 +160,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ count, onPre
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
   return (
-    <TouchableOpacity onPress={onPress} style={styles.bell}>
+    <TouchableOpacity onPress={onPress} style={styles.bell} accessibilityLabel="Notifications">
       <Text style={{ fontSize: 22, color: theme.text }}>🔔</Text>
       {count > 0 && (
-        <View style={styles.badge}>
+        <View style={[styles.badge, { backgroundColor: Colors.error }]}>
           <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
         </View>
       )}
@@ -195,11 +188,11 @@ const styles = StyleSheet.create({
   loadingIcon: { fontSize: 48, marginBottom: Spacing.md },
   loadingText: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.base },
   modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.xl },
-  dialog: { width: '100%', borderRadius: BorderRadius['2xl'], padding: Spacing.xl },
+  dialog: { width: '100%', borderRadius: BorderRadius.xl, padding: Spacing.xl, borderWidth: 1, borderColor: 'transparent' },
   dialogTitle: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.lg, marginBottom: Spacing.sm },
   dialogMessage: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.base, lineHeight: 22, marginBottom: Spacing.xl },
   dialogActions: { flexDirection: 'row' },
   bell: { padding: Spacing.sm, position: 'relative' },
-  badge: { position: 'absolute', top: 2, right: 2, backgroundColor: Colors.error, borderRadius: BorderRadius.full, minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 2, right: 2, borderRadius: BorderRadius.full, minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   badgeText: { color: '#FFF', fontSize: 10, fontFamily: Typography.fontFamily.bold },
 });

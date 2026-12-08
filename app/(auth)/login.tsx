@@ -1,14 +1,6 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useForm, Controller } from 'react-hook-form';
@@ -102,7 +94,7 @@ export default function LoginScreen() {
         await refreshProfile();
       }
       router.replace('/');
-    } catch (err: any) {
+    } catch {
       setLoginError('Something went wrong. Please try again.');
     } finally {
       setIsLoading(false);

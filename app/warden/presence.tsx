@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Alert, TouchableOpacity, Modal } from 'react-native';
+import { View, StyleSheet, ScrollView, RefreshControl, Alert, TouchableOpacity, Modal } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -66,13 +67,13 @@ export default function WardenPresenceScreen() {
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={theme.primary} />}
       >
         <View style={styles.statsRow}>
-          <Card style={[styles.stat, { backgroundColor: isDark ? '#1E2A1C' : '#F0FDF4' }]}>
-            <Text style={[styles.statNum, { color: isDark ? '#7FB85C' : '#3D6B2A' }]}>{presentCount} 🟢</Text>
-            <Text style={[styles.statLabel, { color: isDark ? '#7FB85C' : '#3D6B2A' }]}>Present</Text>
+          <Card style={[styles.stat, { backgroundColor: isDark ? '#022C22' : '#ECFDF5' }]}>
+            <Text style={[styles.statNum, { color: isDark ? '#34D399' : '#047857' }]}>{presentCount} 🟢</Text>
+            <Text style={[styles.statLabel, { color: isDark ? '#34D399' : '#047857' }]}>Present</Text>
           </Card>
-          <Card style={[styles.stat, { backgroundColor: isDark ? '#2A1B19' : '#FEF2F2' }]}>
-            <Text style={[styles.statNum, { color: isDark ? '#E07066' : '#9B2C22' }]}>{absentCount} 🔴</Text>
-            <Text style={[styles.statLabel, { color: isDark ? '#E07066' : '#9B2C22' }]}>Not Present</Text>
+          <Card style={[styles.stat, { backgroundColor: isDark ? '#4C0519' : '#FFF1F2' }]}>
+            <Text style={[styles.statNum, { color: isDark ? '#FB7185' : '#BE123C' }]}>{absentCount} 🔴</Text>
+            <Text style={[styles.statLabel, { color: isDark ? '#FB7185' : '#BE123C' }]}>Not Present</Text>
           </Card>
           <Card style={[styles.stat, { backgroundColor: theme.surfaceAlt }]}>
             <Text style={[styles.statNum, { color: theme.text }]}>{unmarked} ⚪</Text>

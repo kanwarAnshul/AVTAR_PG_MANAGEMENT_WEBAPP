@@ -1,15 +1,6 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  Modal,
-  Alert,
-  Platform,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Modal, Alert, Platform } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { exportTextFile } from '../../src/lib/fileExport';
@@ -33,7 +24,7 @@ export default function OwnerReportsScreen() {
   const [expenseModalVisible, setExpenseModalVisible] = useState(false);
   const [expenseDesc, setExpenseDesc] = useState('');
   const [expenseAmount, setExpenseAmount] = useState('');
-  const [expenseCategory, setExpenseCategory] = useState<'maintenance' | 'utilities' | 'salary' | 'cleaning' | 'miscellaneous'>('maintenance');
+  const [expenseCategory] = useState<'maintenance' | 'utilities' | 'salary' | 'cleaning' | 'miscellaneous'>('maintenance');
   const [actionLoading, setActionLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -246,7 +237,7 @@ export default function OwnerReportsScreen() {
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={theme.primary} />}
       >
         {/* Monthly Billing Engine Banner */}
-        <Card variant="elevated" style={[styles.billingCard, { backgroundColor: isDark ? '#1E2417' : '#2A3122' }]}>
+        <Card variant="elevated" style={[styles.billingCard, { backgroundColor: isDark ? '#1E1B4B' : '#0F172A' }]}>
           <View style={styles.billingTop}>
             <View>
               <Text style={styles.billingTag}>AUTOMATED BILLING ENGINE</Text>

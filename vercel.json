@@ -26,6 +26,9 @@
     { "source": "/presence", "destination": "/", "permanent": false },
     { "source": "/rent", "destination": "/", "permanent": false }
   ],
+  "rewrites": [
+    { "source": "/:path*", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/sw.js",

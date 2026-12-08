@@ -1,14 +1,6 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  Modal,
-  Alert,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Modal, Alert } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../src/lib/supabase';
@@ -252,11 +244,11 @@ export default function WardenBedsScreen() {
                         styles.bedTile,
                         {
                           backgroundColor: isDark
-                            ? (isAvailable ? '#1E2A1C' : isOccupied ? '#2A1B19' : '#2A2415')
-                            : (isAvailable ? '#E4F0DC' : isOccupied ? '#FBE3E1' : '#FBF0D6'),
+                            ? (isAvailable ? '#022C22' : isOccupied ? '#4C0519' : '#422006')
+                            : (isAvailable ? '#ECFDF5' : isOccupied ? '#FFF1F2' : '#FFFBEB'),
                           borderColor: isDark
-                            ? (isAvailable ? '#4E7A3A' : isOccupied ? '#8A4038' : '#7A6420')
-                            : (isAvailable ? '#4A7D33' : isOccupied ? '#B03A30' : '#9A6B1F'),
+                            ? (isAvailable ? '#065F46' : isOccupied ? '#881337' : '#78350F')
+                            : (isAvailable ? '#A7F3D0' : isOccupied ? '#FECDD3' : '#FDE68A'),
                         },
                       ]}
                       onPress={() => {
@@ -279,10 +271,10 @@ export default function WardenBedsScreen() {
                         }
                       }}
                     >
-                      <Text style={[styles.bedLabel, { color: isDark ? (isAvailable ? '#7FB85C' : isOccupied ? '#E07066' : '#E8A33D') : (isAvailable ? '#3D6B2A' : isOccupied ? '#9B2C22' : '#8A6111') }]}>
+                      <Text style={[styles.bedLabel, { color: isDark ? (isAvailable ? '#34D399' : isOccupied ? '#FB7185' : '#FBBF24') : (isAvailable ? '#047857' : isOccupied ? '#BE123C' : '#B45309') }]}>
                         Bed {bed.label}
                       </Text>
-                      <Text style={[styles.bedStatus, { color: isDark ? (isAvailable ? '#7FB85C' : isOccupied ? '#E07066' : '#E8A33D') : (isAvailable ? '#3D6B2A' : isOccupied ? '#9B2C22' : '#8A6111') }]} numberOfLines={1}>
+                      <Text style={[styles.bedStatus, { color: isDark ? (isAvailable ? '#34D399' : isOccupied ? '#FB7185' : '#FBBF24') : (isAvailable ? '#047857' : isOccupied ? '#BE123C' : '#B45309') }]} numberOfLines={1}>
                         {isAvailable ? 'Available' : tenant?.full_name || 'Occupied'}
                       </Text>
                     </TouchableOpacity>

@@ -1,8 +1,6 @@
-import React, { useEffect } from 'react';
-import {
-  View, Text, StyleSheet, ScrollView, RefreshControl,
-  TouchableOpacity, Dimensions,
-} from 'react-native';
+import React from 'react';
+import { View, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Dimensions } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -10,11 +8,10 @@ import { supabase } from '../../src/lib/supabase';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
 import { useAuthStore } from '../../src/stores/authStore';
-import { useNotificationStore } from '../../src/stores/notificationStore';
 import { formatCurrency, formatDate } from '../../src/utils/helpers';
 import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
-import { NotificationBell, LoadingView } from '../../src/components/ui';
+import { LoadingView } from '../../src/components/ui';
 
 const { width } = Dimensions.get('window');
 
@@ -22,7 +19,6 @@ export default function TenantHomeScreen() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
   const { profile, user } = useAuthStore();
-  const { unreadCount } = useNotificationStore();
 
   const { data: tenantData, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ['tenant-dashboard', user?.id],
@@ -87,7 +83,7 @@ export default function TenantHomeScreen() {
             {profile?.full_name ?? tenant?.full_name ?? 'Tenant'}
           </Text>
         </View>
-        <NotificationBell count={unreadCount} onPress={() => router.push('/notifications')} />
+
       </View>
 
       <ScrollView
@@ -97,7 +93,7 @@ export default function TenantHomeScreen() {
       >
         {/* Bed Card */}
         {tenancy ? (
-          <View style={[styles.bedCard, { backgroundColor: isDark ? '#1E2417' : Colors.primary }]}>
+          <View style={[styles.bedCard, { backgroundColor: isDark ? Colors.dark.surfaceAlt : Colors.primary }]}>
             <View style={styles.bedCardTop}>
               <View>
                 <Text style={styles.bedCardLabel}>YOUR BED</Text>
@@ -109,8 +105,8 @@ export default function TenantHomeScreen() {
                 label={tenant?.category ?? 'tenant'}
                 status={tenant?.category}
                 color={tenant?.category === 'student'
-                  ? { bg: '#E8EDD4', text: '#3F4C1C' }
-                  : { bg: '#FBEEDA', text: '#8A5A12' }
+                  ? { bg: Colors.studentBg, text: Colors.studentText }
+                  : { bg: Colors.employeeBg, text: Colors.employeeText }
                 }
               />
             </View>

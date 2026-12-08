@@ -1,15 +1,6 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  Modal,
-  Alert,
-  Image,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Modal, Alert, Image } from 'react-native';
+import Text from '../../src/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase, getSignedUrl } from '../../src/lib/supabase';
@@ -248,8 +239,8 @@ export default function WardenApprovalsScreen() {
                       label={reg.category}
                       color={
                         reg.category === 'student'
-                          ? { bg: '#E8EDD4', text: '#3F4C1C' }
-                          : { bg: '#FBEEDA', text: '#8A5A12' }
+                          ? { bg: Colors.studentBg, text: Colors.studentText }
+                          : { bg: Colors.employeeBg, text: Colors.employeeText }
                       }
                       size="sm"
                     />
@@ -287,8 +278,8 @@ export default function WardenApprovalsScreen() {
                     label={selectedReg.category}
                     color={
                       selectedReg.category === 'student'
-                        ? { bg: '#E8EDD4', text: '#3F4C1C' }
-                        : { bg: '#FBEEDA', text: '#8A5A12' }
+                        ? { bg: Colors.studentBg, text: Colors.studentText }
+                        : { bg: Colors.employeeBg, text: Colors.employeeText }
                     }
                   />
                 </View>

@@ -18,7 +18,7 @@ export default function Root({ children }: PropsWithChildren) {
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
         />
-        <meta name="theme-color" content="#10130D" />
+        <meta name="theme-color" content="#4F46E5" />
         <meta
           name="description"
           content="AVTAR SINGH PG Manager — owner, warden and tenant portal for rent, dues, notices and receipts."

@@ -1,16 +1,10 @@
 import React, { useState } from 'react';
-import {
-  View,
-  TextInput,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  TextInputProps,
-  ViewStyle,
-  StyleProp,
-} from 'react-native';
+import { View, TextInput, StyleSheet, TouchableOpacity, TextInputProps, ViewStyle, StyleProp } from 'react-native';
+import Text from './AppText';
 import { Colors, Typography, BorderRadius, Spacing } from '../../constants/theme';
 import { useThemeStore } from '../../stores/themeStore';
+import { useLanguageStore } from '../../stores/languageStore';
+import { translateText } from '../../i18n/translate';
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -32,13 +26,17 @@ export const Input: React.FC<InputProps> = ({
   isPassword = false,
   containerStyle,
   required,
+  placeholder,
   style,
   ...props
 }) => {
   const { isDark } = useThemeStore();
+  const language = useLanguageStore((state) => state.language);
   const theme = isDark ? Colors.dark : Colors.light;
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const localizedPlaceholder =
+    typeof placeholder === 'string' ? translateText(placeholder, language) : placeholder;
 
   const borderColor = error
     ? Colors.error
@@ -77,6 +75,7 @@ export const Input: React.FC<InputProps> = ({
             style,
           ]}
           placeholderTextColor={theme.textMuted}
+          placeholder={localizedPlaceholder}
           secureTextEntry={isPassword && !showPassword}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}

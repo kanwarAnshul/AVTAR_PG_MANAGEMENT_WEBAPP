@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useAuthStore } from '../src/stores/authStore';
 import { LoadingView } from '../src/components/ui';
 import {
@@ -8,7 +8,6 @@ import {
   fetchTermsUpdatedAt,
   getRegistrationStatus,
 } from '../src/services/messaging';
-import { router } from 'expo-router';
 
 type GateState = 'idle' | 'checking' | 'allow' | 'required';
 type ApprovalState = 'idle' | 'checking' | 'allow' | 'pending';

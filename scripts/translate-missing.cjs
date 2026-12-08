@@ -39,20 +39,25 @@ const isLikelyUiString = (value) => {
   if (!/[A-Za-z]/.test(value)) return false;
   if (IGNORE.has(value)) return false;
   if (/https?:|^mailto:|^tel:|^@|^sb_|^EXPO_|^__/i.test(value)) return false;
-  if (/^(select|from|where|insert|update|delete|create|alter|drop|grant|revoke|do|begin|commit|rollback)\b/i.test(value)) return false;
+  // Case-sensitive: SQL statements are uppercase in this codebase, while UI
+  // copy like "Create Password" or "Select your category" must be translated.
+  if (/^(SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|GRANT|REVOKE|DO|BEGIN|COMMIT|ROLLBACK)\b/.test(value)) return false;
   if (/!inner|::|=>|\$\$|;\s*$/.test(value)) return false;
   if (/^\*/.test(value)) return false;
   if (/^[a-z_]+:[a-z_]+\(/i.test(value)) return false;
   if (/^[a-zA-Z_]+\(.*\)$/.test(value) && value.includes(',')) return false;
   if (/[{}]/.test(value)) return false;
-  if (/^\d/.test(value)) return false;
+  // Reject purely numeric/date values, but keep numbered UI labels such as
+  // "1. Last day at the PG *".
+  if (/^\d[\d\s.,:/-]*$/.test(value)) return false;
   if (/^(true|false|null|undefined)$/i.test(value)) return false;
   if (/^[a-z0-9_.-]+@[a-z0-9.-]+$/i.test(value)) return false;
   if (/^[A-Z0-9_]+$/.test(value) && value.length > 5 && !value.includes(' ')) return false;
   if (/^[\w.-]+\.(tsx?|jsx?|json|css|png|jpe?g|svg|html?|pdf|csv|txt)$/i.test(value)) return false;
   if (/^(rgba?|hsla?)\(/i.test(value)) return false;
-  // Selected column lists / snake_case identifiers are code, not copy.
-  if (/^[a-z_]+\s*,\s*[a-z_]/i.test(value)) return false;
+  // Selected lowercase column lists (e.g. "id, title, status") are code.
+  // Keep the check case-sensitive so UI copy like "Approvals, bed ..." is translated.
+  if (/^[a-z_]+\s*,\s*[a-z_]/.test(value)) return false;
   if (/^[a-z]+(?:_[a-z]+)+$/i.test(value)) return false;
   if (/^[a-z0-9]+(?:-[a-z0-9]+)+$/i.test(value)) return false;
   return true;

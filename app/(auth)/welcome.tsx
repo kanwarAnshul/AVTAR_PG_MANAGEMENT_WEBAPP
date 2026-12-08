@@ -5,6 +5,8 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
+import { useLanguageStore } from '../../src/stores/languageStore';
+import { translateText } from '../../src/i18n/translate';
 import { useAuthStore } from '../../src/stores/authStore';
 import { isSupabaseConfigured } from '../../src/lib/supabase';
 import { Button } from '../../src/components/ui/Button';
@@ -23,6 +25,11 @@ const FEATURES = [
 
 export default function WelcomeScreen() {
   const { isDark, preference, setPreference } = useThemeStore();
+  const language = useLanguageStore((state) => state.language);
+  const themeLabel =
+    preference === 'system'
+      ? translateText('Following your device', language)
+      : translateText(preference === 'light' ? 'Light' : 'Dark', language);
   const theme = isDark ? Colors.dark : Colors.light;
   const { configError } = useAuthStore();
 
@@ -137,7 +144,7 @@ export default function WelcomeScreen() {
             Protected by Supabase Row-Level-Security & AES-256 Storage
           </Text>
           <Text style={[styles.footer, { color: theme.textMuted, marginTop: 2 }]}>
-            {`Theme: ${preference === 'system' ? 'Following your device' : preference} · Tap ☀️ / 🌙 to change`}
+            {translateText(`Theme: ${themeLabel} · Tap ☀️ / 🌙 to change`, language)}
           </Text>
         </ScrollView>
       </SafeAreaView>

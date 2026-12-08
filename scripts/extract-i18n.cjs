@@ -28,7 +28,11 @@ function clean(v) {
   v = v.replace(/\s+/g, ' ').trim();
   if (!v || v.length < 2) return null;
   if (!/[A-Za-z]/.test(v)) return null;
-  if (/https?:|^\/|^\.\.?\/|^@|^sb_|^EXPO_|^SELECT |^CREATE |^INSERT |^UPDATE |^ALTER |^DROP |^BEGIN|^END;|^REVOKE|^GRANT |^DO \$\$/i.test(v)) return null;
+  if (/https?:|^\/|^\.\.?\/|^@|^sb_|^EXPO_/i.test(v)) return null;
+  // SQL keywords are matched case-sensitively so UI copy such as
+  // "Create Password" or "Select your category" is not mistaken for SQL.
+  if (/^(SELECT|CREATE|INSERT|UPDATE|ALTER|DROP|REVOKE|GRANT|DO)\s/.test(v)) return null;
+  if (/^(BEGIN|END;|DO \$\$)/.test(v)) return null;
   if (/^[#][0-9a-f]{3,8}$/i.test(v)) return null;
   if (/[\\/](?:src|app|components|node_modules|[a-z0-9_-]+\.(?:tsx?|jsx?|json|css|png|jpg|jpeg|svg|html?))[\w./-]*$/i.test(v)) return null;
   if (/^[a-z0-9_-]+\.(tsx?|jsx?|json|css|png|jpe?g|svg|html?|pdf|csv|txt)$/i.test(v)) return null;
@@ -54,7 +58,9 @@ function addTemplate(node) {
   const raw = parts.join('').replace(/\s+/g, ' ').trim();
   if (!raw || raw.length < 2) return;
   if (!/[A-Za-z]/.test(raw)) return;
-  if (/https?:|^\/|^\.\.?\/|^@|^sb_|^EXPO_|^SELECT |^CREATE |^INSERT |^UPDATE |^ALTER |^DROP |^BEGIN|^END;|^REVOKE|^GRANT |^DO \$\$|!inner|::|=>/i.test(raw)) return;
+  if (/https?:|^\/|^\.\.?\/|^@|^sb_|^EXPO_|!inner|::|=>/i.test(raw)) return;
+  if (/^(SELECT|CREATE|INSERT|UPDATE|ALTER|DROP|REVOKE|GRANT|DO)\s/.test(raw)) return;
+  if (/^(BEGIN|END;|DO \$\$)/.test(raw)) return;
   if (/^[a-z0-9_-]+\.(tsx?|jsx?|json|css|png|jpe?g|svg|html?|pdf|csv|txt)$/i.test(raw)) return;
   if (/^tel:|^mailto:/i.test(raw)) return;
   // Storage paths, filenames, MIME fragments and ordinal suffixes are not UI.

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, StyleSheet, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, Dimensions } from 'react-native';
 import Text from '../../src/components/ui/AppText';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import { Colors, Typography, Spacing, BorderRadius } from '../../src/constants/t
 import { useThemeStore } from '../../src/stores/themeStore';
 import { Button } from '../../src/components/ui/Button';
 import { Input } from '../../src/components/ui/Input';
+import { useCallback } from 'react';
 
 const schema = z.object({
   email: z.string().email('Enter a valid email'),
@@ -35,6 +36,9 @@ export default function LoginScreen() {
     setIsLoading(true);
     setLoginError('');
     try {
+      // Generate a device ID for multi-device tracking
+      const deviceId = crypto.randomUUID?.() || Math.random().toString(36).substring(2, 9);
+
       const { data: authData, error } = await supabase.auth.signInWithPassword({
         email: data.email.toLowerCase().trim(),
         password: data.password,
@@ -90,7 +94,7 @@ export default function LoginScreen() {
       // screen is visible. Publish the session to the store and navigate to
       // it explicitly so the user reaches their portal immediately.
       if (authData.session) {
-        setSession(authData.session);
+        setSession(authData.session, deviceId);
         await refreshProfile();
       }
       router.replace('/');

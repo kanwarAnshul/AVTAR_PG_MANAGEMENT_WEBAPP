@@ -19,6 +19,7 @@ import { useThemeStore } from '../src/stores/themeStore';
 import { useLanguageStore } from '../src/stores/languageStore';
 import { useNotificationStore } from '../src/stores/notificationStore';
 import { OfflineBanner } from '../src/components/OfflineBanner';
+import { ErrorBoundary, ErrorBoundaryWrapper } from '../src/components/ErrorBoundary';
 import { useServiceWorker } from '../src/hooks/useServiceWorker';
 import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import { sendDueReminders } from '../src/services/messaging';
@@ -139,22 +140,38 @@ export default function RootLayout() {
     );
   }
 
+  // Fallback render if fonts haven't loaded yet
+  if (!fontsLoaded && !fontError && !timedOut) {
+    return (
+      <ErrorBoundaryWrapper fellFrom="RootLayout">
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#4F46E5' }}>
+          <Text style={{ color: '#FFF', fontSize: 24, marginBottom: 8 }}>🏠</Text>
+          <Text style={{ color: '#FFF', fontSize: 18, fontWeight: 'bold' }}>AVTAR SINGH PG</Text>
+          <Text style={{ color: '#E0E7FF', fontSize: 14, marginTop: 4 }}>Loading application...</Text>
+        </View>
+      </ErrorBoundaryWrapper>
+    );
+  }
+
+  // Main layout wrapped in ErrorBoundary
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <StatusBar style={isDark ? 'light' : 'dark'} />
-          <OfflineBanner />
-          <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="(auth)" />
-            <Stack.Screen name="tenant" />
-            <Stack.Screen name="warden" />
-            <Stack.Screen name="owner" />
-            <Stack.Screen name="reset-password" />
-          </Stack>
-        </QueryClientProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ErrorBoundaryWrapper fellFrom="RootLayout">
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <QueryClientProvider client={queryClient}>
+            <StatusBar style={isDark ? 'light' : 'dark'} />
+            <OfflineBanner />
+            <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="(auth)" />
+              <Stack.Screen name="tenant" />
+              <Stack.Screen name="warden" />
+              <Stack.Screen name="owner" />
+              <Stack.Screen name="reset-password" />
+            </Stack>
+          </QueryClientProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ErrorBoundaryWrapper>
   );
 }

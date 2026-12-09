@@ -2,16 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Animated, Dimensions } from 'react-native';
 import Text from './ui/AppText';
 import { Spacing, BorderRadius, Typography } from '../constants/theme';
-import { useIsOnline } from '../hooks/useOffline';
+import { useShouldShowOfflineBanner } from '../hooks/useOffline';
 
 const { width } = Dimensions.get('window');
 
 /**
  * Global animated offline banner. Slides down from the top and pulses
  * while the device is offline; disappears once connectivity returns.
+ * Uses reliable online detection per platform.
  */
 export const OfflineBanner: React.FC = () => {
-  const isOnline = useIsOnline();
+  const { show, isOnline } = useShouldShowOfflineBanner();
   const [slide] = useState(() => new Animated.Value(-80));
   const [pulse] = useState(() => new Animated.Value(1));
 
@@ -37,9 +38,10 @@ export const OfflineBanner: React.FC = () => {
         useNativeDriver: true,
       }).start();
     }
-  }, [isOnline, pulse, slide]);
+  }, [isOnline]);
 
-  if (isOnline) return null;
+  // Only render when should show (after initial detection delay)
+  if (!show) return null;
 
   return (
     <Animated.View

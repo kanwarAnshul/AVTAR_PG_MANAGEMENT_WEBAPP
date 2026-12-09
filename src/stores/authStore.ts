@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { Profile, UserRole } from '../types';
+import { v4 as uuidv4 } from 'crypto';
 
 interface AuthState {
   session: Session | null;
@@ -11,12 +12,16 @@ interface AuthState {
   isLoading: boolean;
   isInitialized: boolean;
   configError: string | null;
+  // Multi-device login tracking
+  activeDeviceId: string | null;
+  allowConcurrentSessions: boolean;
 
-  setSession: (session: Session | null) => void;
+  setSession: (session: Session | null, deviceId: string) => void;
   setProfile: (profile: Profile | null) => void;
   initialize: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  setActiveDeviceId: (deviceId: string) => void;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -27,12 +32,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: false,
   isInitialized: false,
   configError: null,
+  activeDeviceId: null,
+  allowConcurrentSessions: false,
 
-  setSession: (session) => {
-    set({
-      session,
-      user: session?.user ?? null,
-    });
+  setSession: (session, deviceId) => {
+    // Check if already logged in on another device (when not allowing concurrent)
+    if (!get().allowConcurrentSessions && get().activeDeviceId && get().activeDeviceId !== deviceId) {
+      // Already logged in on another device - clear session here
+      // The UI will show a message to logout first
+      set({
+        session: null,
+        user: null,
+        profile: null,
+        role: null,
+        activeDeviceId: null,
+      });
+    } else {
+      set({
+        session,
+        user: session?.user ?? null,
+        activeDeviceId: deviceId,
+      });
+    }
   },
 
   setProfile: (profile) => {
@@ -52,6 +73,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return;
       }
 
+      // Generate a device ID for tracking
+      const deviceId = uuidv4();
+
       // Add a 3-second timeout so the app never hangs on startup
       const sessionPromise = supabase.auth.getSession();
       const timeoutPromise = new Promise<{ data: { session: null }; error: null }>((resolve) =>
@@ -59,7 +83,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       );
 
       const { data: { session } } = await Promise.race([sessionPromise, timeoutPromise]);
-      set({ session, user: session?.user ?? null });
+      set({ session, user: session?.user ?? null, activeDeviceId: deviceId });
 
       if (session?.user) {
         try {
@@ -77,14 +101,55 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({ session, user: session?.user ?? null });
         if (session?.user) {
           await get().refreshProfile();
+          // Update device ID on re-login or session restore
+          set({ activeDeviceId: deviceId });
         } else {
-          set({ profile: null, role: null });
+          set({ activeDeviceId: null });
         }
       });
     } catch (error) {
-      console.warn('Auth init note:', error);
-    } finally {
-      set({ isLoading: false, isInitialized: true });
+      set({ configError: error?.message ?? 'Unknown error during initialization' });
+    }
+    set({ isLoading: false, isInitialized: true });
+  },
+
+  setSession: (session, deviceId) => {
+    // Check if already logged in on another device (when not allowing concurrent)
+    if (!get().allowConcurrentSessions && get().activeDeviceId && get().activeDeviceId !== deviceId) {
+      // Already logged in on another device - clear session here
+      // The UI will show a message to logout first
+      set({
+        session: null,
+        user: null,
+        profile: null,
+        role: null,
+        activeDeviceId: null,
+      });
+    } else {
+      set({
+        session,
+        user: session?.user ?? null,
+        activeDeviceId: deviceId,
+      });
+    }
+  },
+
+  setProfile: (profile) => {
+    set({ profile, role: profile?.role ?? null });
+  },
+
+  signOut: async () => {
+    try {
+      await supabase.auth.signOut();
+      set({
+        session: null,
+        user: null,
+        profile: null,
+        role: null,
+        activeDeviceId: null,
+      });
+    } catch (error) {
+      // Non-fatal
     }
   },
 
@@ -106,10 +171,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  signOut: async () => {
-    if (isSupabaseConfigured) {
-      await supabase.auth.signOut();
-    }
-    set({ session: null, user: null, profile: null, role: null });
+  setActiveDeviceId: (deviceId: string) => {
+    set({ activeDeviceId: deviceId });
   },
 }));

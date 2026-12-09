@@ -11,14 +11,16 @@ import { useAuthStore } from '../../src/stores/authStore';
 import { formatCurrency, occupancyPercent } from '../../src/utils/helpers';
 import { Card } from '../../src/components/ui/Card';
 import { LoadingView } from '../../src/components/ui';
-
-const { width } = Dimensions.get('window');
+import { useResponsiveGrid } from '../../src/hooks/useResponsiveGrid';
 
 export default function OwnerHomeScreen() {
   const { isDark, toggleTheme } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
   const { profile, user } = useAuthStore();
   const [rulesPromptDismissed, setRulesPromptDismissed] = useState(false);
+
+  // Responsive grid configuration — called at component top level
+  const { columns, isDesktop, isTablet, cardMargin, sectionPadding } = useResponsiveGrid();
 
   const { data: stats, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['owner-overall-stats', user?.id],
@@ -79,25 +81,6 @@ export default function OwnerHomeScreen() {
       };
     },
   });
-
-  if (isLoading) return <LoadingView message="Loading master dashboard..." />;
-
-  if (isError) {
-    return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
-        <View style={styles.errorWrap}>
-          <Text style={{ fontSize: 40 }}>⚠️</Text>
-          <Text style={[styles.errorTitle, { color: theme.text }]}>Could not load live data</Text>
-          <Text style={[styles.errorSub, { color: theme.textSecondary }]}>
-            {(error as any)?.message ?? 'Check your connection and Supabase migration (003_updates.sql), then retry.'}
-          </Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={() => refetch()}>
-            <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   // Live data only — zeros until real records exist (no dummy totals).
   const {
@@ -248,12 +231,8 @@ export default function OwnerHomeScreen() {
             <View style={[styles.barFill, { width: `${occRate}%`, backgroundColor: Colors.primary }]} />
           </View>
           <View style={styles.chartLegend}>
-            <Text style={[styles.legendItemText, { color: theme.textSecondary }]}>
-              🟢 {occupiedBeds} Beds Occupied
-            </Text>
-            <Text style={[styles.legendItemText, { color: theme.textSecondary }]}>
-              ⚪ {totalBeds - occupiedBeds} Beds Available
-            </Text>
+            <Text style={[styles.legendItemText, { color: theme.textSecondary }]}>🟢 {occupiedBeds} Beds Occupied</Text>
+            <Text style={[styles.legendItemText, { color: theme.textSecondary }]}>⚪ {totalBeds - occupiedBeds} Beds Available</Text>
           </View>
         </Card>
 
@@ -281,9 +260,7 @@ export default function OwnerHomeScreen() {
             <Text style={{ fontSize: 20 }}>⚡</Text>
             <View style={{ flex: 1, marginLeft: Spacing.sm }}>
               <Text style={[styles.shortcutTitle, { color: theme.text }]}>Generate Monthly Invoices</Text>
-              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>
-                Idempotent bulk billing for all active tenancies
-              </Text>
+              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>Idempotent bulk billing for all active tenancies</Text>
             </View>
             <Text style={{ fontSize: 18, color: theme.primary }}>›</Text>
           </TouchableOpacity>
@@ -295,9 +272,7 @@ export default function OwnerHomeScreen() {
             <Text style={{ fontSize: 20 }}>📥</Text>
             <View style={{ flex: 1, marginLeft: Spacing.sm }}>
               <Text style={[styles.shortcutTitle, { color: theme.text }]}>Financial Export (CSV)</Text>
-              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>
-                Sanitized spreadsheet export for accounts & tax
-              </Text>
+              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>Sanitized spreadsheet export for accounts & tax</Text>
             </View>
             <Text style={{ fontSize: 18, color: theme.primary }}>›</Text>
           </TouchableOpacity>
@@ -309,9 +284,7 @@ export default function OwnerHomeScreen() {
             <Text style={{ fontSize: 20 }}>🛡️</Text>
             <View style={{ flex: 1, marginLeft: Spacing.sm }}>
               <Text style={[styles.shortcutTitle, { color: theme.text }]}>Manage Property Wardens</Text>
-              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>
-                Add managers, assign properties & roles
-              </Text>
+              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>Add managers, assign properties & roles</Text>
             </View>
             <Text style={{ fontSize: 18, color: theme.primary }}>›</Text>
           </TouchableOpacity>
@@ -323,9 +296,7 @@ export default function OwnerHomeScreen() {
             <Text style={{ fontSize: 20 }}>📍</Text>
             <View style={{ flex: 1, marginLeft: Spacing.sm }}>
               <Text style={[styles.shortcutTitle, { color: theme.text }]}>Tenant Presence Dashboard</Text>
-              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>
-                See who is present in PG today and who is not
-              </Text>
+              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>See who is present in PG today and who is not</Text>
             </View>
             <Text style={{ fontSize: 18, color: theme.primary }}>›</Text>
           </TouchableOpacity>
@@ -337,9 +308,7 @@ export default function OwnerHomeScreen() {
             <Text style={{ fontSize: 20 }}>👥</Text>
             <View style={{ flex: 1, marginLeft: Spacing.sm }}>
               <Text style={[styles.shortcutTitle, { color: theme.text }]}>Tenant Directory & Personal Messages</Text>
-              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>
-                Full KYC, room, deposit, dues, call and message
-              </Text>
+              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>Full KYC, room, deposit, dues, call and message</Text>
             </View>
             <Text style={{ fontSize: 18, color: theme.primary }}>›</Text>
           </TouchableOpacity>
@@ -351,9 +320,7 @@ export default function OwnerHomeScreen() {
             <Text style={{ fontSize: 20 }}>🚨</Text>
             <View style={{ flex: 1, marginLeft: Spacing.sm }}>
               <Text style={[styles.shortcutTitle, { color: theme.text }]}>Emergency Alerts</Text>
-              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>
-                Live broadcasts with sender room and phone
-              </Text>
+              <Text style={[styles.shortcutSub, { color: theme.textSecondary }]}>Live broadcasts with sender room and phone</Text>
             </View>
             <Text style={{ fontSize: 18, color: theme.primary }}>›</Text>
           </TouchableOpacity>
@@ -374,7 +341,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   roleLabel: { fontFamily: Typography.fontFamily.bold, fontSize: 11, letterSpacing: 1 },
-  name: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.lg, maxWidth: width * 0.65 },
+  name: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.lg, maxWidth: Dimensions.get('window').width * 0.65 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   iconBtn: { padding: Spacing.xs },
   scroll: { padding: Spacing.base, paddingBottom: Spacing['3xl'] },
@@ -382,14 +349,42 @@ const styles = StyleSheet.create({
   finLabel: { color: '#FFFFFF90', fontFamily: Typography.fontFamily.semiBold, fontSize: 11, letterSpacing: 1 },
   finBigNumber: { color: '#FFFFFF', fontFamily: Typography.fontFamily.extraBold, fontSize: Typography.size['3xl'], marginVertical: Spacing.xs },
   finSub: { color: '#FFFFFF70', fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.xs },
-  finGrid: { flexDirection: 'row', marginTop: Spacing.lg, borderTopWidth: 1, borderTopColor: '#FFFFFF20', paddingTop: Spacing.md },
-  finItem: { flex: 1 },
+  finGrid: {
+    flexDirection: 'row',
+    marginTop: Spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: '#FFFFFF20',
+    paddingTop: Spacing.md,
+    // Responsive gap via inline styles below
+  },
+  finItem: {
+    flex: 1,
+    // Each item takes equal width; gap is managed by the container's flex gap
+  },
   finSubLabel: { color: '#FFFFFF70', fontFamily: Typography.fontFamily.regular, fontSize: 10 },
   finVal: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.sm, marginTop: 2 },
-  kpiRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.base },
-  kpiBox: { flex: 1, padding: Spacing.base, borderRadius: BorderRadius.xl, borderWidth: 1, alignItems: 'center' },
-  kpiNum: { fontFamily: Typography.fontFamily.extraBold, fontSize: Typography.size.lg, marginTop: Spacing.xs },
-  kpiText: { fontFamily: Typography.fontFamily.medium, fontSize: 10, marginTop: 2, textAlign: 'center' },
+  kpiRow: {
+    flexDirection: 'row',
+    // Gap set via inline responsive styles on the kpi boxes
+  },
+  kpiBox: {
+    flex: 1,
+    padding: Spacing.base,
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  kpiNum: {
+    fontFamily: Typography.fontFamily.extraBold,
+    fontSize: Typography.size.lg,
+    marginTop: Spacing.xs,
+  },
+  kpiText: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 10,
+    marginTop: 2,
+    textAlign: 'center',
+  },
   chartCard: { padding: Spacing.base, marginBottom: Spacing.base },
   chartHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
   chartTitle: { fontFamily: Typography.fontFamily.semiBold, fontSize: Typography.size.sm },

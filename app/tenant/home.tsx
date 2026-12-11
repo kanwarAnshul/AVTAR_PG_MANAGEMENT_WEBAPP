@@ -39,32 +39,41 @@ export default function TenantHomeScreen() {
         .eq('tenancies.status', 'active')
         .maybeSingle();
 
-      const { data: pendingInvoices } = await supabase
-        .from('invoices')
-        .select('id, billing_period, total_amount, paid_amount, balance_due, status, due_date')
-        .eq('tenant_id', tenant?.id ?? '')
-        .in('status', ['sent', 'partial', 'overdue'])
-        .order('due_date', { ascending: true })
-        .limit(3);
+      const tenantId = tenant?.id ?? '';
+      const propertyId = tenant?.property_id ?? '';
 
-      const { data: recentComplaints } = await supabase
-        .from('complaints')
-        .select('id, title, status, priority, created_at')
-        .eq('tenant_id', tenant?.id ?? '')
-        .order('created_at', { ascending: false })
-        .limit(3);
+      const [pendingInvoicesRes, recentComplaintsRes, noticesRes] = await Promise.all([
+        supabase
+          .from('invoices')
+          .select('id, billing_period, total_amount, paid_amount, balance_due, status, due_date')
+          .eq('tenant_id', tenantId)
+          .in('status', ['sent', 'partial', 'overdue'])
+          .order('due_date', { ascending: true })
+          .limit(3),
+        supabase
+          .from('complaints')
+          .select('id, title, status, priority, created_at')
+          .eq('tenant_id', tenantId)
+          .order('created_at', { ascending: false })
+          .limit(3),
+        supabase
+          .from('notices')
+          .select('id, title, type, is_pinned, created_at')
+          .eq('property_id', propertyId)
+          .order('is_pinned', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(3),
+      ]);
 
-      const { data: notices } = await supabase
-        .from('notices')
-        .select('id, title, type, is_pinned, created_at')
-        .eq('property_id', tenant?.property_id ?? '')
-        .order('is_pinned', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(3);
-
-      return { tenant, pendingInvoices, recentComplaints, notices };
+      return {
+        tenant,
+        pendingInvoices: pendingInvoicesRes.data,
+        recentComplaints: recentComplaintsRes.data,
+        notices: noticesRes.data,
+      };
     },
     enabled: !!user,
+    staleTime: 30_000,
   });
 
   if (isLoading) return <LoadingView message="Loading dashboard..." />;

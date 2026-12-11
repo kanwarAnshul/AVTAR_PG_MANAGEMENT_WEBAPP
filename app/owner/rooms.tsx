@@ -63,14 +63,18 @@ export default function OwnerRoomsScreen() {
       let rooms: any[] = [];
       let beds: any[] = [];
       if (propertyIds.length) {
-        const r = await supabase.from('rooms').select('*').in('property_id', propertyIds).order('room_no');
+        // One nested query instead of rooms-then-beds round trips.
+        const r = await supabase
+          .from('rooms')
+          .select('*, beds(id, room_id, label, status)')
+          .in('property_id', propertyIds)
+          .order('room_no');
         if (r.error) throw r.error;
-        rooms = r.data || [];
-        const b = await supabase.from('beds').select('id, room_id, label, status').in(
-          'room_id',
-          rooms.map((room: any) => room.id)
-        );
-        beds = b.data || [];
+        rooms = (r.data || []).map((room: any) => {
+          const { beds: roomBeds, ...rest } = room;
+          beds.push(...(roomBeds || []));
+          return rest;
+        });
       }
       return { properties: properties || [], rooms, beds };
     },
@@ -240,12 +244,27 @@ export default function OwnerRoomsScreen() {
         });
       } catch { /* non-fatal audit */ }
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      const wasEdit = !!editingRoomId;
+      const savedRoomNo = roomNo.trim();
       setSaving(false);
       setModalVisible(false);
       queryClient.invalidateQueries({ queryKey: ['owner-rooms-list'] });
       queryClient.invalidateQueries({ queryKey: ['owner-overall-stats'] });
-      Alert.alert('Saved', editingRoomId ? 'Room details and photos updated.' : 'Room and its beds are now live for allocation.');
+      Alert.alert('Saved', wasEdit ? 'Room details and photos updated.' : 'Room and its beds are now live for allocation.');
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: wasEdit ? 'Room updated' : 'New room added',
+          body: `Room ${savedRoomNo || ''} was ${wasEdit ? 'updated' : 'added'} in the owner portal.`.trim(),
+          action: wasEdit ? 'OWNER_EDIT_ROOM' : 'OWNER_ADD_ROOM',
+          tableName: 'rooms',
+          skipAudit: true,
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setSaving(false);
@@ -294,12 +313,26 @@ export default function OwnerRoomsScreen() {
       if (photoError) throw new Error(friendlyDbError(photoError));
       setChosenPropertyId(propertyId);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      const wasEdit = !!editingPropertyId;
+      const savedPropertyName = propertyName.trim();
       setPropertySaving(false);
       setPropertyModalVisible(false);
       queryClient.invalidateQueries({ queryKey: ['owner-rooms-list'] });
       queryClient.invalidateQueries({ queryKey: ['owner-overall-stats'] });
-      Alert.alert('Saved', editingPropertyId ? 'Property details and images updated.' : 'Property created. Now add rooms to it.');
+      Alert.alert('Saved', wasEdit ? 'Property details and images updated.' : 'Property created. Now add rooms to it.');
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: wasEdit ? 'Property updated' : 'New property added',
+          body: `Property ${savedPropertyName || ''} was ${wasEdit ? 'updated' : 'created'} in the owner portal.`.trim(),
+          action: wasEdit ? 'OWNER_EDIT_PROPERTY' : 'OWNER_ADD_PROPERTY',
+          tableName: 'properties',
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setPropertySaving(false);
@@ -312,7 +345,24 @@ export default function OwnerRoomsScreen() {
       const { error } = await supabase.from('rooms').update({ is_active: !room.is_active }).eq('id', room.id);
       if (error) throw new Error(friendlyDbError(error));
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['owner-rooms-list'] }),
+    onSuccess: async (_data, room) => {
+      queryClient.invalidateQueries({ queryKey: ['owner-rooms-list'] });
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        const nowActive = !room.is_active;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: nowActive ? 'Room activated' : 'Room deactivated',
+          body: `Room ${room.room_no ?? ''} was ${nowActive ? 'activated' : 'deactivated'} in the owner portal.`.trim(),
+          action: 'OWNER_TOGGLE_ROOM',
+          tableName: 'rooms',
+          recordId: room.id ?? null,
+          data: { is_active: nowActive },
+        });
+      } catch { /* non-fatal */ }
+    },
     onError: (err: any) => Alert.alert('Error', err?.message ?? 'Could not update room'),
   });
 

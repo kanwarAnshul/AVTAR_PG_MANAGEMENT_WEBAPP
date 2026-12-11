@@ -26,46 +26,34 @@ export default function OwnerHomeScreen() {
     queryKey: ['owner-overall-stats', user?.id],
     queryFn: async () => {
       // Live queries only — zeros until real records exist (no dummy totals).
-      const { data: payments } = await supabase.from('payments').select('amount');
-      const totalCollections = (payments || []).reduce((sum, p) => sum + (p.amount || 0), 0);
-
-      // 2. Total expenses
-      const { data: expenses } = await supabase.from('expenses').select('amount');
-      const totalExpenses = (expenses || []).reduce((sum, e) => sum + (e.amount || 0), 0);
-
-      // 3. Beds capacity
-      const { data: beds } = await supabase.from('beds').select('status');
-      const totalBeds = beds?.length || 0;
-      const occupiedBeds = beds?.filter((b) => b.status === 'occupied').length || 0;
-
-      // 4. Pending approvals
-      const { count: pendingCount } = await supabase
-        .from('tenant_registrations')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'pending');
-
-      // 5. Total active tenants
-      const { count: tenantCount } = await supabase
-        .from('tenants')
-        .select('*', { count: 'exact', head: true });
-
-      // 6. Security deposits held
-      const { data: deposits } = await supabase.from('deposit_transactions').select('amount');
-      const totalDeposits = (deposits || []).reduce((sum, d) => sum + (d.amount || 0), 0);
-
-      // 7. Has the owner authored the property house rules yet?
-      const { count: rulesCount } = await supabase
-        .from('notices')
-        .select('*', { count: 'exact', head: true })
-        .eq('type', 'rules');
-
-      // 8. Today's presence snapshot
+      // All independent queries run in parallel so the dashboard paints fast.
       const today = new Date().toISOString().split('T')[0];
-      const { count: presentCount } = await supabase
-        .from('daily_presence')
-        .select('*', { count: 'exact', head: true })
-        .eq('presence_date', today)
-        .eq('status', 'present');
+      const [
+        paymentsRes,
+        expensesRes,
+        bedsRes,
+        pendingRes,
+        tenantsRes,
+        depositsRes,
+        rulesRes,
+        presenceRes,
+      ] = await Promise.all([
+        supabase.from('payments').select('amount'),
+        supabase.from('expenses').select('amount'),
+        supabase.from('beds').select('status'),
+        supabase.from('tenant_registrations').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('tenants').select('*', { count: 'exact', head: true }),
+        supabase.from('deposit_transactions').select('amount'),
+        supabase.from('notices').select('*', { count: 'exact', head: true }).eq('type', 'rules'),
+        supabase.from('daily_presence').select('*', { count: 'exact', head: true }).eq('presence_date', today).eq('status', 'present'),
+      ]);
+
+      const totalCollections = (paymentsRes.data || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
+      const totalExpenses = (expensesRes.data || []).reduce((sum: number, e: any) => sum + (e.amount || 0), 0);
+      const beds = bedsRes.data || [];
+      const totalBeds = beds.length;
+      const occupiedBeds = beds.filter((b: any) => b.status === 'occupied').length;
+      const totalDeposits = (depositsRes.data || []).reduce((sum: number, d: any) => sum + (d.amount || 0), 0);
 
       return {
         totalCollections,
@@ -73,13 +61,14 @@ export default function OwnerHomeScreen() {
         netCashFlow: totalCollections - totalExpenses,
         totalBeds,
         occupiedBeds,
-        pendingApprovals: pendingCount || 0,
-        totalTenants: tenantCount || 0,
+        pendingApprovals: pendingRes.count || 0,
+        totalTenants: tenantsRes.count || 0,
         totalDeposits,
-        rulesCount: rulesCount || 0,
-        presentToday: presentCount || 0,
+        rulesCount: rulesRes.count || 0,
+        presentToday: presenceRes.count || 0,
       };
     },
+    staleTime: 60_000,
   });
 
   // Live data only — zeros until real records exist (no dummy totals).

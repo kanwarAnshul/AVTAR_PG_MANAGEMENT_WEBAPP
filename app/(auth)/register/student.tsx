@@ -9,7 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase, uploadFile } from '../../../src/lib/supabase';
 import { friendlyDbError } from '../../../src/utils/helpers';
-import { Colors, Typography, Spacing, BorderRadius, MAX_IMAGE_SIZE_BYTES, IMAGE_COMPRESS_QUALITY, ADDRESS_PROOF_TYPES } from '../../../src/constants/theme';
+import { Colors, Typography, Spacing, BorderRadius, MAX_IMAGE_SIZE_BYTES, IMAGE_COMPRESS_QUALITY } from '../../../src/constants/theme';
 import { useThemeStore } from '../../../src/stores/themeStore';
 import { Button } from '../../../src/components/ui/Button';
 import { Input } from '../../../src/components/ui/Input';
@@ -44,15 +44,15 @@ export default function StudentRegisterScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [step, setStep] = useState(1); // 1=personal, 2=academic, 3=docs
   const [photo, setPhoto] = useState<DocState>({});
-  const [addressProof, setAddressProof] = useState<DocState>({});
-  const [addressProofType, setAddressProofType] = useState('');
+  const [aadhaarFront, setAadhaarFront] = useState<DocState>({});
+  const [aadhaarBack, setAadhaarBack] = useState<DocState>({});
   const [formError, setFormError] = useState('');
 
   const { control, handleSubmit, formState: { errors }, trigger } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
 
-  const pickImage = async (docType: 'photo' | 'addressProof') => {
+  const pickImage = async (docType: 'photo' | 'aadhaarFront' | 'aadhaarBack') => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
@@ -72,7 +72,8 @@ export default function StudentRegisterScreen() {
         type: asset.mimeType ?? 'image/jpeg',
       };
       if (docType === 'photo') setPhoto(doc);
-      else setAddressProof(doc);
+      else if (docType === 'aadhaarFront') setAadhaarFront(doc);
+      else setAadhaarBack(doc);
     }
   };
 
@@ -87,8 +88,7 @@ export default function StudentRegisterScreen() {
 
   const onSubmit = async (data: FormData) => {
     if (!photo.uri) { Alert.alert('Required', 'Please upload your photo'); return; }
-    if (!addressProof.uri) { Alert.alert('Required', 'Please upload address proof'); return; }
-    if (!addressProofType) { Alert.alert('Required', 'Please select address proof type'); return; }
+    if (!aadhaarFront.uri || !aadhaarBack.uri) { Alert.alert('Required', 'Please upload both Aadhaar images (front and back)'); return; }
 
     setIsLoading(true);
     setFormError('');
@@ -117,15 +117,15 @@ export default function StudentRegisterScreen() {
         userId = authData.user.id;
       }
 
-      // 2. Upload photo
+      // 2. Upload documents
       const photoPath = `${userId}/photo.jpg`;
+      const aadhaarFrontPath = `${userId}/aadhaar_front.jpg`;
+      const aadhaarBackPath = `${userId}/aadhaar_back.jpg`;
       await uploadFile('tenant_docs', photoPath, photo as any);
+      await uploadFile('tenant_docs', aadhaarFrontPath, aadhaarFront as any);
+      await uploadFile('tenant_docs', aadhaarBackPath, aadhaarBack as any);
 
-      // 3. Upload address proof
-      const proofPath = `${userId}/address_proof.jpg`;
-      await uploadFile('tenant_docs', proofPath, addressProof as any);
-
-      // 4. Create registration record
+      // 3. Create registration record
       const { error: regError } = await supabase.from('tenant_registrations').insert({
         user_id: userId,
         category: 'student',
@@ -139,8 +139,8 @@ export default function StudentRegisterScreen() {
         family_contact_phone: data.family_contact_phone,
         family_relation: data.family_relation,
         photo_url: photoPath,
-        address_proof_type: addressProofType,
-        address_proof_url: proofPath,
+        aadhaar_front_url: aadhaarFrontPath,
+        aadhaar_back_url: aadhaarBackPath,
         status: 'pending',
       });
       if (regError) throw regError;
@@ -264,37 +264,29 @@ export default function StudentRegisterScreen() {
                 )}
               </TouchableOpacity>
 
-              {/* Address Proof Type */}
-              <Text style={[styles.docLabel, { color: theme.text }]}>Address Proof Type <Text style={{ color: theme.error }}>*</Text></Text>
-              <View style={styles.proofTypes}>
-                {ADDRESS_PROOF_TYPES.map((type) => (
-                  <TouchableOpacity
-                    key={type}
-                    onPress={() => setAddressProofType(type)}
-                    style={[
-                      styles.proofTypeBtn,
-                      {
-                        backgroundColor: addressProofType === type ? Colors.primary : theme.surfaceAlt,
-                        borderColor: addressProofType === type ? Colors.primary : theme.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.proofTypeTxt, { color: addressProofType === type ? '#FFF' : theme.text }]}>
-                      {type}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {/* Address Proof Image */}
-              <Text style={[styles.docLabel, { color: theme.text }]}>Address Proof Image <Text style={{ color: theme.error }}>*</Text></Text>
-              <TouchableOpacity onPress={() => pickImage('addressProof')} style={[styles.docPicker, { borderColor: addressProof.uri ? Colors.success : theme.border, backgroundColor: theme.surfaceAlt }]}>
-                {addressProof.uri ? (
-                  <Image source={{ uri: addressProof.uri }} style={styles.docPreview} />
+              {/* Aadhaar Front */}
+              <Text style={[styles.docLabel, { color: theme.text }]}>Aadhaar Front <Text style={{ color: theme.error }}>*</Text></Text>
+              <TouchableOpacity onPress={() => pickImage('aadhaarFront')} style={[styles.docPicker, { borderColor: aadhaarFront.uri ? Colors.success : theme.border, backgroundColor: theme.surfaceAlt }]}>
+                {aadhaarFront.uri ? (
+                  <Image source={{ uri: aadhaarFront.uri }} style={styles.docPreview} />
                 ) : (
                   <View style={styles.pickerContent}>
-                    <Text style={{ fontSize: 32 }}>📄</Text>
-                    <Text style={[styles.pickerText, { color: theme.textSecondary }]}>Tap to upload document</Text>
+                    <Text style={{ fontSize: 32 }}>🪪</Text>
+                    <Text style={[styles.pickerText, { color: theme.textSecondary }]}>Tap to upload Aadhaar front</Text>
+                    <Text style={[styles.pickerHint, { color: theme.textMuted }]}>JPG/PNG, max 2MB</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+
+              {/* Aadhaar Back */}
+              <Text style={[styles.docLabel, { color: theme.text }]}>Aadhaar Back <Text style={{ color: theme.error }}>*</Text></Text>
+              <TouchableOpacity onPress={() => pickImage('aadhaarBack')} style={[styles.docPicker, { borderColor: aadhaarBack.uri ? Colors.success : theme.border, backgroundColor: theme.surfaceAlt }]}>
+                {aadhaarBack.uri ? (
+                  <Image source={{ uri: aadhaarBack.uri }} style={styles.docPreview} />
+                ) : (
+                  <View style={styles.pickerContent}>
+                    <Text style={{ fontSize: 32 }}>🪪</Text>
+                    <Text style={[styles.pickerText, { color: theme.textSecondary }]}>Tap to upload Aadhaar back</Text>
                     <Text style={[styles.pickerHint, { color: theme.textMuted }]}>JPG/PNG, max 2MB</Text>
                   </View>
                 )}
@@ -340,9 +332,6 @@ const styles = StyleSheet.create({
   pickerHint: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.xs },
   photoPreview: { width: 80, height: 80, borderRadius: 40 },
   docPreview: { width: '100%', height: 120, borderRadius: BorderRadius.md, resizeMode: 'contain' },
-  proofTypes: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.base },
-  proofTypeBtn: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.full, borderWidth: 1 },
-  proofTypeTxt: { fontFamily: Typography.fontFamily.medium, fontSize: Typography.size.xs },
   errorBox: { padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.sm },
   errorText: { fontFamily: Typography.fontFamily.medium, fontSize: Typography.size.sm, lineHeight: 20 },
   submitNote: { fontFamily: Typography.fontFamily.regular, fontSize: Typography.size.xs, textAlign: 'center', marginTop: Spacing.sm },

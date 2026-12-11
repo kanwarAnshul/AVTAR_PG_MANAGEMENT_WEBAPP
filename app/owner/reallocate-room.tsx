@@ -218,12 +218,28 @@ export default function OwnerReallocateRoomScreen() {
 
       return { tenantId, newBedId };
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      const movedTenant = selectedTenant?.full_name ?? 'Tenant';
+      const destRoom = selectedRoom?.room_no ?? '';
+      const destBed = selectedBed?.label ?? '';
       queryClient.invalidateQueries();
       setMutationError(null);
       setSelectedRoom(null);
       setSelectedBed(null);
       setSelectedTenant(null);
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Room reallocated',
+          body: `${movedTenant} was moved to room ${destRoom}, bed ${destBed}.`.trim(),
+          action: 'OWNER_REALLOCATE_ROOM',
+          tableName: 'tenancies',
+          skipAudit: true,
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       // Surface the failure in the UI instead of silently closing.

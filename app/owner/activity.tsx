@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import React, { useCallback, useMemo } from 'react';
+import { View, StyleSheet, FlatList, RefreshControl } from 'react-native';
 import Text from '../../src/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -21,6 +21,11 @@ const ACTION_LABELS: Record<string, string> = {
   OWNER_FINAL_APPROVE: 'Final owner approval',
   OWNER_ADD_ROOM: 'Added a room',
   OWNER_EDIT_ROOM: 'Edited a room',
+  OWNER_ADD_PROPERTY: 'Added a property',
+  OWNER_EDIT_PROPERTY: 'Edited a property',
+  OWNER_ADD_WARDEN: 'Added a warden',
+  OWNER_UPDATE_WARDEN: 'Updated a warden',
+  OWNER_PUBLISH_NOTICE: 'Published a notice',
   ASSIGN_BED: 'Assigned a bed',
   RELEASE_BED: 'Released a bed',
   COLLECT_RENT: 'Collected rent',
@@ -45,88 +50,138 @@ const statusForAction = (action: string, fallback: ActivityRow['status'] = 'appr
   return fallback;
 };
 
+const MAX_ROWS = 120;
+
+// Keep the payload small: only the columns this screen renders. Avoid `select('*')`
+// which pulled large jsonb columns (new_data/old_data) for every audit row.
+const fetchWardenActivity = async (): Promise<ActivityRow[]> => {
+  const { data: wardens, error: wardenError } = await supabase
+    .from('profiles')
+    .select('id, full_name, email')
+    .eq('role', 'warden');
+  if (wardenError) throw wardenError;
+
+  const wardenIds = (wardens || []).map((w: any) => w.id);
+  if (!wardenIds.length) return [];
+
+  const nameMap = new Map((wardens || []).map((w: any) => [w.id, w.full_name || w.email || 'Warden']));
+
+  const [eventsRes, complaintsRes, requestsRes] = await Promise.all([
+    supabase
+      .from('audit_events')
+      .select('id, action, actor_id, table_name, created_at')
+      .in('actor_id', wardenIds)
+      .order('created_at', { ascending: false })
+      .limit(80),
+    supabase
+      .from('complaints')
+      .select('id, title, resolution_note, resolved_by, resolved_at, status')
+      .in('resolved_by', wardenIds)
+      .not('resolved_at', 'is', null)
+      .order('resolved_at', { ascending: false })
+      .limit(40),
+    supabase
+      .from('tenant_requests')
+      .select('id, title, decision_reason, reviewer_id, updated_at, status')
+      .in('reviewer_id', wardenIds)
+      .order('updated_at', { ascending: false })
+      .limit(40),
+  ]);
+
+  const rows: ActivityRow[] = [];
+
+  for (const e of eventsRes.data || []) {
+    rows.push({
+      id: `audit-${e.id}`,
+      action: e.action,
+      actorName: nameMap.get(e.actor_id) ?? 'Warden',
+      detail: e.table_name ? `on ${e.table_name}` : undefined,
+      at: e.created_at,
+      status: statusForAction(e.action),
+    });
+  }
+
+  for (const c of complaintsRes.data || []) {
+    rows.push({
+      id: `complaint-${c.id}`,
+      action: 'RESOLVE_COMPLAINT',
+      actorName: nameMap.get(c.resolved_by) ?? 'Warden',
+      detail: c.title
+        ? `${c.title}${c.resolution_note ? ` — ${c.resolution_note}` : ''}`
+        : c.resolution_note || undefined,
+      at: c.resolved_at,
+      status: c.status === 'closed' ? 'closed' : 'resolved',
+    });
+  }
+
+  for (const r of requestsRes.data || []) {
+    rows.push({
+      id: `request-${r.id}`,
+      action: r.status === 'rejected' ? 'REJECT_REQUEST' : 'APPROVE_REQUEST',
+      actorName: nameMap.get(r.reviewer_id) ?? 'Warden',
+      detail: r.title
+        ? `${r.title}${r.decision_reason ? ` — ${r.decision_reason}` : ''}`
+        : r.decision_reason || undefined,
+      at: r.updated_at,
+      status: r.status === 'rejected' ? 'rejected' : r.status === 'pending' ? 'pending' : 'approved',
+    });
+  }
+
+  return rows
+    .filter((row) => !!row.at)
+    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+    .slice(0, MAX_ROWS);
+};
+
+const ActivityCard = React.memo(function ActivityCard({ item }: { item: ActivityRow }) {
+  const { isDark } = useThemeStore();
+  const theme = isDark ? Colors.dark : Colors.light;
+  return (
+    <Card style={styles.card}>
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.action, { color: theme.text }]}>
+            {ACTION_LABELS[item.action] ?? item.action}
+          </Text>
+          <Text style={[styles.meta, { color: theme.textSecondary }]}>
+            {item.actorName} · {formatDate(item.at)} ({formatRelativeTime(item.at)})
+          </Text>
+          {item.detail ? (
+            <Text style={[styles.detail, { color: theme.textSecondary }]} numberOfLines={3}>
+              {item.detail}
+            </Text>
+          ) : null}
+        </View>
+        <Badge label={item.status} status={item.status} size="sm" />
+      </View>
+    </Card>
+  );
+});
+
 export default function OwnerActivityScreen() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
 
   const { data = [], isLoading, refetch, isRefetching } = useQuery({
     queryKey: ['owner-warden-activity'],
-    queryFn: async (): Promise<ActivityRow[]> => {
-      const { data: wardens } = await supabase
-        .from('profiles')
-        .select('id, full_name, email')
-        .eq('role', 'warden');
-      const wardenIds = (wardens || []).map((w: any) => w.id);
-      if (!wardenIds.length) return [];
-
-      const nameMap = new Map((wardens || []).map((w: any) => [w.id, w.full_name || w.email || 'Warden']));
-
-      const [eventsRes, complaintsRes, requestsRes] = await Promise.all([
-        supabase
-          .from('audit_events')
-          .select('*')
-          .in('actor_id', wardenIds)
-          .order('created_at', { ascending: false })
-          .limit(100),
-        supabase
-          .from('complaints')
-          .select('id, title, resolution_note, resolved_by, resolved_at, status')
-          .in('resolved_by', wardenIds)
-          .order('resolved_at', { ascending: false })
-          .limit(50),
-        supabase
-          .from('tenant_requests')
-          .select('id, title, decision_reason, reviewer_id, updated_at, status')
-          .in('reviewer_id', wardenIds)
-          .order('updated_at', { ascending: false })
-          .limit(50),
-      ]);
-
-      const rows: ActivityRow[] = [];
-
-      for (const e of eventsRes.data || []) {
-        rows.push({
-          id: `audit-${e.id}`,
-          action: e.action,
-          actorName: nameMap.get(e.actor_id) ?? 'Warden',
-          detail: e.table_name ? `on ${e.table_name}` : undefined,
-          at: e.created_at,
-          status: statusForAction(e.action),
-        });
-      }
-
-      for (const c of complaintsRes.data || []) {
-        rows.push({
-          id: `complaint-${c.id}`,
-          action: 'RESOLVE_COMPLAINT',
-          actorName: nameMap.get(c.resolved_by) ?? 'Warden',
-          detail: c.title
-            ? `${c.title}${c.resolution_note ? ` — ${c.resolution_note}` : ''}`
-            : c.resolution_note || undefined,
-          at: c.resolved_at,
-          status: c.status === 'closed' ? 'closed' : 'resolved',
-        });
-      }
-
-      for (const r of requestsRes.data || []) {
-        rows.push({
-          id: `request-${r.id}`,
-          action: r.status === 'rejected' ? 'REJECT_REQUEST' : 'APPROVE_REQUEST',
-          actorName: nameMap.get(r.reviewer_id) ?? 'Warden',
-          detail: r.title
-            ? `${r.title}${r.decision_reason ? ` — ${r.decision_reason}` : ''}`
-            : r.decision_reason || undefined,
-          at: r.updated_at,
-          status: r.status === 'rejected' ? 'rejected' : r.status === 'pending' ? 'pending' : 'approved',
-        });
-      }
-
-      return rows
-        .filter((row) => !!row.at)
-        .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
-        .slice(0, 150);
-    },
+    queryFn: fetchWardenActivity,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
+
+  const renderItem = useCallback(({ item }: { item: ActivityRow }) => <ActivityCard item={item} />, []);
+
+  const header = useMemo(() => {
+    if (!data.length) return null;
+    return (
+      <View style={[styles.summary, { backgroundColor: Colors.primaryLight }]}>
+        <Text style={[styles.summaryValue, { color: Colors.light.primary }]}>{data.length}</Text>
+        <Text style={[styles.summaryLabel, { color: Colors.light.textSecondary }]}>
+          recent warden actions & resolutions
+        </Text>
+      </View>
+    );
+  }, [data.length]);
 
   if (isLoading) return <LoadingView message="Loading warden activity..." />;
 
@@ -138,48 +193,25 @@ export default function OwnerActivityScreen() {
         onRefresh={() => refetch()}
         refreshing={isRefetching}
       />
-      <ScrollView
+      <FlatList
+        data={data}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        ListHeaderComponent={header ?? undefined}
         contentContainerStyle={styles.scroll}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        removeClippedSubviews
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={theme.primary} />}
-      >
-        {data.length === 0 ? (
+        ListEmptyComponent={
           <EmptyState
             icon="👁️"
             title="No Warden Activity Yet"
             description="Approvals, bed assignments, complaints and requests handled by wardens will appear here."
           />
-        ) : (
-          <>
-            <View style={[styles.summary, { backgroundColor: Colors.primaryLight }]}>
-              <Text style={[styles.summaryValue, { color: Colors.light.primary }]}>{data.length}</Text>
-              <Text style={[styles.summaryLabel, { color: Colors.light.textSecondary }]}>
-                recent warden actions & resolutions
-              </Text>
-            </View>
-
-            {data.map((e) => (
-              <Card key={e.id} style={styles.card}>
-                <View style={styles.row}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.action, { color: theme.text }]}>
-                      {ACTION_LABELS[e.action] ?? e.action}
-                    </Text>
-                    <Text style={[styles.meta, { color: theme.textSecondary }]}>
-                      {e.actorName} · {formatDate(e.at)} ({formatRelativeTime(e.at)})
-                    </Text>
-                    {e.detail ? (
-                      <Text style={[styles.detail, { color: theme.textSecondary }]} numberOfLines={3}>
-                        {e.detail}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <Badge label={e.status} status={e.status} size="sm" />
-                </View>
-              </Card>
-            ))}
-          </>
-        )}
-      </ScrollView>
+        }
+      />
     </SafeAreaView>
   );
 }

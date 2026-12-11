@@ -23,7 +23,7 @@ const CATEGORIES = [
     title: 'Working Professional',
     subtitle: 'Employed / Self-employed',
     color: Colors.primary,
-    description: 'Company, Employee ID, Aadhaar, PAN — secure KYC',
+    description: 'Company, Employee ID, Aadhaar — secure KYC',
   },
 ];
 

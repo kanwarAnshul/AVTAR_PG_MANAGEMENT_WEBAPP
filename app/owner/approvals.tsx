@@ -9,6 +9,7 @@ import { Colors, Typography, Spacing, BorderRadius } from '../../src/constants/t
 import { useThemeStore } from '../../src/stores/themeStore';
 import { formatDate } from '../../src/utils/helpers';
 import { approveRegistration, rejectRegistration } from '../../src/services/messaging';
+import { useAuthStore } from '../../src/stores/authStore';
 import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
@@ -32,6 +33,7 @@ const DetailRow = ({ label, value, theme }: { label: string; value: any; theme: 
 export default function OwnerApprovalsScreen() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
+  const { user } = useAuthStore();
   const queryClient = useQueryClient();
 
   const [selectedReg, setSelectedReg] = useState<any>(null);
@@ -190,7 +192,7 @@ export default function OwnerApprovalsScreen() {
       // and audit are written atomically. A tenant can never self-approve.
       return approveRegistration(regId, propertyId);
     },
-    onSuccess: (_tenantId, vars) => {
+    onSuccess: async (_tenantId, vars) => {
       const approvedName =
         queue.find((r: any) => r.id === vars.regId)?.full_name ?? selectedReg?.full_name ?? 'Tenant';
       setActionLoading(false);
@@ -206,6 +208,20 @@ export default function OwnerApprovalsScreen() {
       queryClient.invalidateQueries({ queryKey: ['owner-reallocate-tenants'] });
       queryClient.invalidateQueries({ queryKey: ['warden-registrations-queue'] });
       refetch();
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Tenant finally approved',
+          body: `${approvedName}'s registration was finally approved by the owner.`,
+          action: 'OWNER_FINAL_APPROVE',
+          tableName: 'tenant_registrations',
+          recordId: vars.regId,
+          skipAudit: true,
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any, vars) => {
       setActionLoading(false);
@@ -305,7 +321,7 @@ export default function OwnerApprovalsScreen() {
 
       return true;
     },
-    onSuccess: () => {
+    onSuccess: async (_data, vars) => {
       setCheckoutBusy(false);
       setCheckoutToApprove(null);
       refetchCheckouts();
@@ -316,6 +332,21 @@ export default function OwnerApprovalsScreen() {
         type: 'success',
         text: 'Checkout approved. The tenant is archived under Former Tenants and their personal documents/records were deleted.',
       });
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Tenant checkout approved',
+          body: 'A tenant checkout was approved and the tenant was archived under Former Tenants.',
+          action: 'OWNER_APPROVE_CHECKOUT',
+          tableName: 'checkout_requests',
+          recordId: vars?.id ?? null,
+          data: { tenant_id: vars?.tenant_id ?? null },
+          skipAudit: true,
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setCheckoutBusy(false);
@@ -453,7 +484,7 @@ export default function OwnerApprovalsScreen() {
                       👑 Review & Approve Final →
                     </Text>
                     <Text style={[styles.reviewHint, { color: theme.textMuted }]}>
-                      Tap to open full details, KYC photos, Aadhaar & PAN
+                      Tap to open full details, KYC photos & Aadhaar
                     </Text>
                   </View>
                 </View>
@@ -650,26 +681,20 @@ export default function OwnerApprovalsScreen() {
                 )}
 
                 <Text style={[styles.blockTitle, { color: theme.textSecondary, marginTop: Spacing.md }]}>
-                  PAN (OWNER ONLY)
+                  AADHAAR / ID
                 </Text>
-                <View style={styles.panBox}>
-                  <Text style={[styles.panValue, { color: decryptedPan ? theme.primary : theme.textSecondary }]}>
-                    {decryptedPan
-                      ? decryptedPan
-                      : panError
-                      ? 'Could not decrypt'
-                      : selectedReg.pan_encrypted
-                      ? 'Decrypting…'
-                      : 'Not provided'}
-                  </Text>
-                </View>
-                {!!panError && (
-                  <Text style={[styles.panHint, { color: theme.error }]}>{panError}</Text>
-                )}
-                {!panError && (
-                  <Text style={[styles.panHint, { color: theme.textMuted }]}>
-                    Stored encrypted. Only the Super Admin can view it.
-                  </Text>
+                {selectedReg.pan_encrypted ? (
+                  <>
+                    <View style={styles.panBox}>
+                      <Text style={[styles.panValue, { color: decryptedPan ? theme.primary : theme.textSecondary }]}>
+                        {decryptedPan ? decryptedPan : panError ? 'Could not decrypt' : 'Decrypting...'}
+                      </Text>
+                    </View>
+                    {!!panError && <Text style={[styles.panHint, { color: theme.error }]}>{panError}</Text>}
+                    {!panError && <Text style={[styles.panHint, { color: theme.textMuted }]}>Stored encrypted. Only the Super Admin can view it.</Text>}
+                  </>
+                ) : (
+                  <Text style={[styles.panHint, { color: theme.textMuted }]}>PAN not collected (Aadhaar-only registration).</Text>
                 )}
               </Card>
 

@@ -62,30 +62,28 @@ export default function OwnerWardensScreen() {
   const { data, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ['owner-wardens-list'],
     queryFn: async () => {
-      // Properties are queried independently from memberships. An empty or
-      // failed memberships query must never be reported as "no property".
-      const { data: properties, error: propertyError } = await supabase
-        .from('properties')
-        .select('id, name')
-        .order('created_at', { ascending: true });
-      if (propertyError) throw new Error(friendlyDbError(propertyError));
-
+      // Properties and memberships are independent — fetch in parallel. An
+      // empty or failed memberships query must never be reported as "no property".
       // property_memberships has two FKs to profiles (user_id, assigned_by),
       // so the FK hint is REQUIRED — without it PostgREST returns an
       // ambiguous-relationship error and the whole screen fails to load.
-      const { data: memberships, error: memberError } = await supabase
-        .from('property_memberships')
-        .select(`
-          *,
-          warden:profiles!property_memberships_user_id_fkey(id, email, full_name, phone, is_active),
-          property:properties!property_memberships_property_id_fkey(name)
-        `)
-        .eq('role', 'warden')
-        .order('created_at', { ascending: false });
-
+      const [propertiesRes, membershipsRes] = await Promise.all([
+        supabase.from('properties').select('id, name').order('created_at', { ascending: true }),
+        supabase
+          .from('property_memberships')
+          .select(`
+            *,
+            warden:profiles!property_memberships_user_id_fkey(id, email, full_name, phone, is_active),
+            property:properties!property_memberships_property_id_fkey(name)
+          `)
+          .eq('role', 'warden')
+          .order('created_at', { ascending: false }),
+      ]);
+      if (propertiesRes.error) throw new Error(friendlyDbError(propertiesRes.error));
+      const memberError = membershipsRes.error;
       return {
-        memberships: (memberError ? [] : memberships || []) as WardenMembership[],
-        properties: properties || [],
+        memberships: (memberError ? [] : membershipsRes.data || []) as WardenMembership[],
+        properties: propertiesRes.data || [],
         memberError: memberError ? friendlyDbError(memberError) : null,
       };
     },
@@ -225,6 +223,7 @@ export default function OwnerWardensScreen() {
     onSuccess: async ({ invitedEmail }) => {
       setActionLoading(false);
       setAddModalVisible(false);
+      const addedName = fullName.trim();
       setFullName('');
       setEmail('');
       setPassword('');
@@ -234,6 +233,19 @@ export default function OwnerWardensScreen() {
         text: `Warden added and invited. They can sign in with ${invitedEmail}.`,
       });
       queryClient.invalidateQueries({ queryKey: ['owner-wardens-list'] });
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'New warden added',
+          body: `${addedName || invitedEmail} was added as a warden (${invitedEmail}).`,
+          action: 'OWNER_ADD_WARDEN',
+          tableName: 'property_memberships',
+          data: { warden_email: invitedEmail, warden_name: addedName },
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setActionLoading(false);
@@ -284,12 +296,28 @@ export default function OwnerWardensScreen() {
       });
       return true;
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      const updatedName = editName.trim() || selected?.warden?.full_name || 'Warden';
+      const wasActive = editActive;
       setDetailBusy(false);
       setDetailFeedback({ type: 'success', text: 'Warden details saved and the warden was notified.' });
       queryClient.invalidateQueries({ queryKey: ['owner-wardens-list'] });
       queryClient.invalidateQueries({ queryKey: ['owner-warden-recent'] });
       queryClient.invalidateQueries({ queryKey: ['owner-warden-activity'] });
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Warden updated',
+          body: `${updatedName}'s warden account was ${wasActive ? 'updated' : 'paused'} in the owner portal.`,
+          action: 'OWNER_UPDATE_WARDEN',
+          tableName: 'property_memberships',
+          recordId: selected?.id ?? null,
+          data: { warden_email: selected?.warden?.email ?? null, is_active: wasActive },
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setDetailBusy(false);

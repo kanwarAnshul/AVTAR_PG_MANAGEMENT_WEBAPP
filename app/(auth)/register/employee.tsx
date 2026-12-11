@@ -15,9 +15,6 @@ import { Button } from '../../../src/components/ui/Button';
 import { Input } from '../../../src/components/ui/Input';
 import { Card } from '../../../src/components/ui/Card';
 
-// Re-export PAN_REGEX from helpers
-const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
-
 const schema = z.object({
   full_name: z.string().min(2, 'Enter full name'),
   email: z.string().email('Enter valid email'),
@@ -31,7 +28,6 @@ const schema = z.object({
   family_contact_name: z.string().min(2, 'Enter family contact name'),
   family_contact_phone: z.string().regex(/^[6-9]\d{9}$/, 'Enter valid phone'),
   family_relation: z.string().min(2, 'Enter relation'),
-  pan_number: z.string().regex(PAN_PATTERN, 'Invalid PAN format: AAAAA9999A'),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -110,12 +106,6 @@ export default function EmployeeRegisterScreen() {
       await uploadFile('tenant_docs', `${uid}/aadhaar_front.jpg`, aadhaarFront as any);
       await uploadFile('tenant_docs', `${uid}/aadhaar_back.jpg`, aadhaarBack as any);
 
-      // Encrypt PAN via RPC (pgcrypto). Never store PAN in plain text.
-      const { data: encPAN, error: panError } = await supabase.rpc('encrypt_pan', {
-        pan_text: data.pan_number.toUpperCase(),
-      });
-      if (panError) throw panError;
-
       const { error: regError } = await supabase.from('tenant_registrations').insert({
         user_id: uid,
         category: 'employee',
@@ -132,7 +122,6 @@ export default function EmployeeRegisterScreen() {
         photo_url: `${uid}/photo.jpg`,
         aadhaar_front_url: `${uid}/aadhaar_front.jpg`,
         aadhaar_back_url: `${uid}/aadhaar_back.jpg`,
-        pan_encrypted: encPAN,
         status: 'pending',
       });
       if (regError) throw regError;
@@ -232,7 +221,7 @@ export default function EmployeeRegisterScreen() {
               <Text style={[styles.sectionTitle, { color: theme.text }]}>KYC Documents</Text>
               <View style={[styles.securityNote, { backgroundColor: Colors.info + '15', borderColor: Colors.info + '30' }]}>
                 <Text style={[styles.securityText, { color: theme.info }]}>
-                  🔒 All KYC documents are stored in a private bucket. Aadhaar & PAN are only accessible to authorized staff. PAN is AES-256 encrypted.
+                  🔒 All KYC documents are stored in a private bucket. Aadhaar is only accessible to authorized staff and stored securely.
                 </Text>
               </View>
 
@@ -268,21 +257,6 @@ export default function EmployeeRegisterScreen() {
                   </View>
                 )}
               </TouchableOpacity>
-
-              {/* PAN */}
-              <Controller control={control} name="pan_number" render={({ field: { onChange, value } }) => (
-                <Input
-                  label="PAN Number (Encrypted Storage)"
-                  placeholder="ABCDE1234F"
-                  value={value}
-                  onChangeText={(t) => onChange(t.toUpperCase())}
-                  error={errors.pan_number?.message}
-                  required
-                  autoCapitalize="characters"
-                  maxLength={10}
-                  hint="Format: 5 letters + 4 digits + 1 letter. Stored encrypted."
-                />
-              )} />
 
               {formError ? (
                 <View style={[styles.errorBox, { backgroundColor: Colors.error + '15', borderColor: Colors.error + '40' }]}>

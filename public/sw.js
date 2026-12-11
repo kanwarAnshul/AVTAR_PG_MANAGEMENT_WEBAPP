@@ -1,6 +1,6 @@
 /* AVTAR SINGH PG — offline app shell service worker.
    Personal/API data (Supabase) is never cached: only static app assets are. */
-const CACHE = 'avtar-pg-shell-v3';
+const CACHE = 'avtar-pg-shell-v4';
 const SHELL = [
   '/',
   '/index.html',

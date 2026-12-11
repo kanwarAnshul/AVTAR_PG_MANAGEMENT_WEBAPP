@@ -417,3 +417,59 @@ export const sendPersonalMessage = async (userId: string, title: string, body: s
   });
   if (error) throw rpcError(error);
 };
+
+/**
+ * Notify the signed-in owner about an owner-portal action (new warden,
+ * property/room changes, etc.). Always writes an in-app notification + audit
+ * event. Best-effort emails the owner's registered email via a Supabase Edge
+ * Function (`notify-owner-email`) when deployed; failure is silent so the
+ * action itself never breaks.
+ */
+export const notifyOwnerAction = async (input: {
+  actorId: string;
+  ownerEmail?: string | null;
+  title: string;
+  body: string;
+  action: string;
+  tableName: string;
+  recordId?: string | null;
+  data?: Record<string, unknown>;
+  /** Set when the caller already wrote its own audit event for this action. */
+  skipAudit?: boolean;
+}): Promise<void> => {
+  try {
+    await sendNotification({
+      userId: input.actorId,
+      type: 'notice',
+      title: input.title,
+      body: input.body,
+      data: { action: input.action, ...(input.data ?? {}) },
+    });
+  } catch { /* non-fatal */ }
+
+  if (!input.skipAudit) {
+    try {
+      await supabase.from('audit_events').insert({
+        actor_id: input.actorId,
+        action: input.action,
+        table_name: input.tableName,
+        record_id: input.recordId ?? null,
+        new_data: { title: input.title, body: input.body, owner_email: input.ownerEmail ?? null, ...(input.data ?? {}) },
+      });
+    } catch { /* non-fatal */ }
+  }
+
+  // Best-effort real email (works when the Edge Function is deployed).
+  try {
+    if (input.ownerEmail) {
+      await supabase.functions.invoke('notify-owner-email', {
+        body: {
+          to: input.ownerEmail,
+          subject: input.title,
+          text: input.body,
+          action: input.action,
+        },
+      });
+    }
+  } catch { /* no edge function / offline — in-app notification already sent */ }
+};

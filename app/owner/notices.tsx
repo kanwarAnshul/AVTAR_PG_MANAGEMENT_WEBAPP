@@ -126,7 +126,8 @@ export default function OwnerNoticesScreen() {
         });
       }
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      const publishedTitle = title.trim();
       setSaving(false);
       setTitle(isRulesMode ? RULES_TITLE : '');
       setBody('');
@@ -142,6 +143,19 @@ export default function OwnerNoticesScreen() {
             : 'the selected property'
         }.`
       );
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Notice published',
+          body: `“${publishedTitle}” was published to tenants.`,
+          action: 'OWNER_PUBLISH_NOTICE',
+          tableName: 'notices',
+          data: { notice_type: type },
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setSaving(false);

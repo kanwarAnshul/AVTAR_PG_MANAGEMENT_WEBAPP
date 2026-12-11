@@ -28,41 +28,37 @@ export default function WardenBedsScreen() {
   const { data, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ['warden-rooms-beds'],
     queryFn: async () => {
-      // 1. Get rooms with beds and active allocations
-      const { data: rooms, error } = await supabase
-        .from('rooms')
-        .select(`
-          *,
-          beds(
+      // 1. Get rooms with beds and active allocations, plus the tenant pool
+      // (independent queries run in parallel).
+      const [roomsRes, allTenantsRes, activeTenanciesRes] = await Promise.all([
+        supabase
+          .from('rooms')
+          .select(`
             *,
-            allocations:bed_allocations(
-              id, tenancy_id, released_at,
-              tenancy:tenancies(
-                id, tenant_id, monthly_rent,
-                tenant:tenants(id, full_name, category, phone)
+            beds(
+              *,
+              allocations:bed_allocations(
+                id, tenancy_id, released_at,
+                tenancy:tenancies(
+                  id, tenant_id, monthly_rent,
+                  tenant:tenants(id, full_name, category, phone)
+                )
               )
             )
-          )
-        `)
-        .order('room_no', { ascending: true });
+          `)
+          .order('room_no', { ascending: true }),
+        supabase.from('tenants').select('id, full_name, category, phone'),
+        supabase.from('tenancies').select('tenant_id').eq('status', 'active'),
+      ]);
 
-      if (error) throw error;
+      if (roomsRes.error) throw roomsRes.error;
 
-      // 2. Get active tenants without bed allocation
-      const { data: allTenants } = await supabase
-        .from('tenants')
-        .select('id, full_name, category, phone');
+      const occupiedTenantIds = new Set((activeTenanciesRes.data || []).map((t: any) => t.tenant_id));
+      const unassignedTenants = (allTenantsRes.data || []).filter((t: any) => !occupiedTenantIds.has(t.id));
 
-      const { data: activeTenancies } = await supabase
-        .from('tenancies')
-        .select('tenant_id')
-        .eq('status', 'active');
-
-      const occupiedTenantIds = new Set(activeTenancies?.map((t) => t.tenant_id) || []);
-      const unassignedTenants = (allTenants || []).filter((t) => !occupiedTenantIds.has(t.id));
-
-      return { rooms: rooms || [], unassignedTenants };
+      return { rooms: roomsRes.data || [], unassignedTenants };
     },
+    staleTime: 30_000,
   });
 
   // Atomic bed assignment mutation

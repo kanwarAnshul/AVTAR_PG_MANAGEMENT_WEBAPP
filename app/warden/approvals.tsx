@@ -295,7 +295,9 @@ export default function WardenApprovalsScreen() {
                     <View style={styles.detailRow}><Text style={[styles.dLabel, { color: theme.textSecondary }]}>Company</Text><Text style={[styles.dVal, { color: theme.text }]}>{selectedReg.company_name}</Text></View>
                     <View style={styles.detailRow}><Text style={[styles.dLabel, { color: theme.textSecondary }]}>Employee ID</Text><Text style={[styles.dVal, { color: theme.text }]}>{selectedReg.employee_id}</Text></View>
                     <View style={styles.detailRow}><Text style={[styles.dLabel, { color: theme.textSecondary }]}>Work Email</Text><Text style={[styles.dVal, { color: theme.text }]}>{selectedReg.work_email}</Text></View>
-                    <View style={styles.detailRow}><Text style={[styles.dLabel, { color: theme.textSecondary }]}>PAN (Encrypted)</Text><Text style={[styles.dVal, { color: theme.primary }]}>•••••••••• (Owner Viewable)</Text></View>
+                    {selectedReg.pan_encrypted ? (
+                      <View style={styles.detailRow}><Text style={[styles.dLabel, { color: theme.textSecondary }]}>PAN (Encrypted)</Text><Text style={[styles.dVal, { color: theme.primary }]}>•••••••••• (Owner Viewable)</Text></View>
+                    ) : null}
                   </>
                 )}
 

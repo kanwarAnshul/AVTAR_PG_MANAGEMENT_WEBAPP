@@ -12,10 +12,13 @@ import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
 import { ScreenHeader, EmptyState, LoadingView } from '../../src/components/ui';
 import { getActiveEmergencyAlerts, resolveEmergencyAlert } from '../../src/services/messaging';
+import { useAuthStore } from '../../src/stores/authStore';
+import { supabase } from '../../src/lib/supabase';
 
 export default function OwnerEmergencyScreen() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
+  const { user } = useAuthStore();
   const queryClient = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -29,10 +32,24 @@ export default function OwnerEmergencyScreen() {
       setBusyId(id);
       await resolveEmergencyAlert(id, 'Resolved by Super Admin');
     },
-    onSuccess: () => {
+    onSuccess: async (_data, vars) => {
       setBusyId(null);
       Alert.alert('Resolved', 'The sender was notified.');
       queryClient.invalidateQueries({ queryKey: ['owner-emergency-alerts'] });
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Emergency alert resolved',
+          body: 'An emergency alert was resolved by the owner and the sender was notified.',
+          action: 'OWNER_RESOLVE_EMERGENCY',
+          tableName: 'emergency_alerts',
+          recordId: vars ?? null,
+          skipAudit: true,
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setBusyId(null);

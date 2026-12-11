@@ -1,60 +1,66 @@
-import React, { Component, ReactNode } from 'react';
+import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { View, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import Text from './ui/AppText';
 
-// Error boundary class component
-class ErrorBoundary extends Component<{ fellFrom: string | null }, { hasError: boolean; error: any; errorInfo: any }> {
-  constructor(props) {
+type Props = { fellFrom?: string | null; children: ReactNode };
+type State = { hasError: boolean; error: Error | null };
+
+/**
+ * Catches unhandled JS errors in the subtree and shows a recoverable
+ * fallback instead of a blank/crashed screen.
+ */
+class ErrorBoundary extends Component<Props, State> {
+  constructor(props: Props) {
     super(props);
-    this.state = {
-      hasError: false,
-      error: null,
-      errorInfo: null,
-    };
+    this.state = { hasError: false, error: null };
   }
 
-  static getDerivedStateFromError(error) {
-    // Update state so the next render will show the fallback UI.
-    return {
-      hasError: true,
-      error: error,
-    };
+  static getDerivedStateFromError(error: Error): Partial<State> {
+    return { hasError: true, error };
   }
 
-  componentDidCatch(error, errorInfo) {
-    // You can also log the error to an error reporting service
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Error caught by ErrorBoundary:', error, errorInfo);
-    // Optional: send to external service
-    // if (__DEV__) {
-    //   console.error('Error boundary caught:', { error, errorInfo });
-    // }
   }
+
+  private retry = () => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.location.reload();
+    } else {
+      this.setState({ hasError: false, error: null });
+    }
+  };
 
   render() {
     if (this.state.hasError) {
-      // Render fallback UI
       return (
         <View style={styles.errorContainer}>
+          <Text style={styles.errorEmoji}>⚠️</Text>
           <Text style={styles.errorTitle}>Something went wrong</Text>
-          <Text style={styles.errorMessage}>We encountered an unexpected error. The app will try to recover.</Text>
-          <Text style={styles.errorStack}>{this.state.fellFrom || 'Unknown origin'}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={() => window.location.reload()}>
+          <Text style={styles.errorMessage}>
+            We hit an unexpected error. You can try again without losing your session.
+          </Text>
+          <Text style={styles.errorDetail} numberOfLines={4}>
+            {this.props.fellFrom ? `at ${this.props.fellFrom}` : ''}
+            {this.state.error?.message ? `\n${this.state.error.message}` : ''}
+          </Text>
+          <TouchableOpacity style={styles.retryBtn} onPress={this.retry}>
             <Text style={styles.retryText}>Try Again</Text>
           </TouchableOpacity>
         </View>
       );
     }
 
-    // Otherwise render children normally
     return this.props.children;
   }
 }
 
-// Helper component to wrap screens with error boundary
-function ErrorBoundaryWrapper({ fellFrom, children }: { fellFrom: string; children: ReactNode }) {
+/** Convenience wrapper used by layouts. */
+export function ErrorBoundaryWrapper({ fellFrom, children }: { fellFrom: string; children: ReactNode }) {
   return <ErrorBoundary fellFrom={fellFrom}>{children}</ErrorBoundary>;
 }
 
-// Styles for the error boundary
-const styles = {
+const styles = StyleSheet.create({
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -62,6 +68,7 @@ const styles = {
     padding: 20,
     backgroundColor: '#F8FAFC',
   },
+  errorEmoji: { fontSize: 40, marginBottom: 8 },
   errorTitle: {
     fontFamily: 'Inter_700Bold',
     fontSize: 24,
@@ -73,16 +80,16 @@ const styles = {
     fontFamily: 'Inter_400Regular',
     fontSize: 16,
     color: '#64748B',
-    marginBottom: 20,
+    marginBottom: 12,
     textAlign: 'center',
   },
-  errorStack: {
+  errorDetail: {
     fontFamily: 'Inter_400Regular',
     fontSize: 12,
     color: '#94A3B8',
     marginBottom: 20,
     textAlign: 'center',
-    maxWidth: 300,
+    maxWidth: 360,
   },
   retryBtn: {
     backgroundColor: '#4F46E5',
@@ -95,7 +102,6 @@ const styles = {
     fontFamily: 'Inter_500Medium',
     fontSize: 16,
   },
-};
+});
 
 export default ErrorBoundary;
-export { ErrorBoundaryWrapper };

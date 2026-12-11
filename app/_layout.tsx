@@ -19,7 +19,7 @@ import { useThemeStore } from '../src/stores/themeStore';
 import { useLanguageStore } from '../src/stores/languageStore';
 import { useNotificationStore } from '../src/stores/notificationStore';
 import { OfflineBanner } from '../src/components/OfflineBanner';
-import { ErrorBoundary, ErrorBoundaryWrapper } from '../src/components/ErrorBoundary';
+import { ErrorBoundaryWrapper } from '../src/components/ErrorBoundary';
 import { useServiceWorker } from '../src/hooks/useServiceWorker';
 import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import { sendDueReminders } from '../src/services/messaging';

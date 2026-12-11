@@ -58,7 +58,7 @@ export default function OwnerLayout() {
     { key: 'tenants', label: t('tenants'), icon: '👥', active: isActive('tenants'), onPress: () => nav('/owner/tenants') },
     { key: 'approvals', label: t('approvals'), icon: '✅', active: isActive('approvals'), onPress: () => nav('/owner/approvals') },
     { key: 'rooms', label: t('rooms'), icon: '🛏️', active: isActive('rooms'), onPress: () => nav('/owner/rooms') },
-    { key: 'reallocate', label: t('reallocateRoom'), icon: '🔄', active: isActive('reallocate'), onPress: () => nav('/owner/reallocate-room') },
+    { key: 'reallocate', label: t('reallocateRoom'), icon: '🔄', active: isActive('reallocate-room'), onPress: () => nav('/owner/reallocate-room') },
     { key: 'wardens', label: t('wardens'), icon: '🛡️', active: isActive('wardens'), onPress: () => nav('/owner/wardens') },
     { key: 'reports', label: t('reports'), icon: '📊', active: isActive('reports'), onPress: () => nav('/owner/reports') },
     { key: 'notices', label: t('notices'), icon: '📢', active: isActive('notices'), onPress: () => nav('/owner/notices') },
@@ -116,7 +116,6 @@ export default function OwnerLayout() {
         <Tabs.Screen name="tenants" />
         <Tabs.Screen name="approvals" />
         <Tabs.Screen name="rooms" />
-        <Tabs.Screen name="reallocate-room" />
         <Tabs.Screen name="wardens" />
         <Tabs.Screen name="reports" />
         <Tabs.Screen name="notices" />

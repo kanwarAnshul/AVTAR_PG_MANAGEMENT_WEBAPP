@@ -7,7 +7,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '../../src/lib/supabase';
 import { Colors, Typography, Spacing, BorderRadius } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
-import { useAuthStore } from '../../src/stores/authStore';
+import { useAuthStore, makeDeviceId } from '../../src/stores/authStore';
 import { Button } from '../../src/components/ui/Button';
 import { Input } from '../../src/components/ui/Input';
 
@@ -59,7 +59,7 @@ export default function OwnerSetupScreen() {
 
   const finishClaim = async (session: Session | null) => {
     if (session) {
-      useAuthStore.getState().setSession(session);
+      useAuthStore.getState().setSession(session, makeDeviceId());
     }
     await useAuthStore.getState().refreshProfile();
 

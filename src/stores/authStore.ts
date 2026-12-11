@@ -2,7 +2,19 @@ import { create } from 'zustand';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { Profile, UserRole } from '../types';
-import { v4 as uuidv4 } from 'crypto';
+
+/** Stable-per-load device identifier. Never import Node's 'crypto' here:
+ *  it does not exist in the browser/React Native bundle. */
+export const makeDeviceId = (): string => {
+  try {
+    if (typeof crypto !== 'undefined' && typeof (crypto as any).randomUUID === 'function') {
+      return (crypto as any).randomUUID();
+    }
+  } catch {
+    // fall through
+  }
+  return `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+};
 
 interface AuthState {
   session: Session | null;
@@ -74,7 +86,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       // Generate a device ID for tracking
-      const deviceId = uuidv4();
+      const deviceId = makeDeviceId();
 
       // Add a 3-second timeout so the app never hangs on startup
       const sessionPromise = supabase.auth.getSession();
@@ -108,34 +120,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
       });
     } catch (error) {
-      set({ configError: error?.message ?? 'Unknown error during initialization' });
+      set({
+        configError:
+          error instanceof Error ? error.message : 'Unknown error during initialization',
+      });
     }
     set({ isLoading: false, isInitialized: true });
-  },
-
-  setSession: (session, deviceId) => {
-    // Check if already logged in on another device (when not allowing concurrent)
-    if (!get().allowConcurrentSessions && get().activeDeviceId && get().activeDeviceId !== deviceId) {
-      // Already logged in on another device - clear session here
-      // The UI will show a message to logout first
-      set({
-        session: null,
-        user: null,
-        profile: null,
-        role: null,
-        activeDeviceId: null,
-      });
-    } else {
-      set({
-        session,
-        user: session?.user ?? null,
-        activeDeviceId: deviceId,
-      });
-    }
-  },
-
-  setProfile: (profile) => {
-    set({ profile, role: profile?.role ?? null });
   },
 
   signOut: async () => {

@@ -7,14 +7,15 @@ import { Profile, UserRole } from '../types';
  * Stable device identifier.
  *
  * IMPORTANT: this must return the SAME value for every call during an app
- * session (and ideally across reloads). The previous implementation generated
- * a fresh random UUID on every call, so `initialize()` and the login screen
- * produced different ids. `setSession()` then mistook the current device for
- * "another device" and wiped the just-created session — which is why signing
- * in bounced straight back to the login screen.
+ * session. The previous implementation generated a fresh random UUID on every
+ * call, so `initialize()` and the login screen produced different ids.
+ * `setSession()` then mistook the current device for "another device" and
+ * wiped the just-created session — which is why signing in bounced back.
  *
- * On web the id is persisted in localStorage so it survives reloads; on native
- * (or when storage is unavailable) it is memoised for the process lifetime.
+ * Web: stored in sessionStorage so each TAB gets its own stable id (and its
+ * own auth session). This allows owner + tenant to be signed in in different
+ * tabs of the same browser without colliding.
+ * Native: persisted in localStorage (SQLite-backed) so it survives restarts.
  * Never import Node's 'crypto' here: it does not exist in the browser bundle.
  */
 const DEVICE_ID_KEY = 'avtar.deviceId';
@@ -31,25 +32,52 @@ const generateDeviceId = (): string => {
   return `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 };
 
+const readStorage = (key: string): string | null => {
+  if (typeof window === 'undefined') return null;
+  // Per-tab on web, persistent on native.
+  const stores: Storage[] = [];
+  try {
+    if (typeof sessionStorage !== 'undefined') stores.push(sessionStorage);
+  } catch { /* ignore */ }
+  try {
+    if (typeof localStorage !== 'undefined') stores.push(localStorage);
+  } catch { /* ignore */ }
+  // On web prefer sessionStorage (first); on native only localStorage exists.
+  const ordered = typeof (globalThis as any).document !== 'undefined' ? stores : stores.reverse();
+  for (const s of ordered) {
+    try {
+      const v = s.getItem(key);
+      if (v) return v;
+    } catch { /* ignore */ }
+  }
+  return null;
+};
+
+const writeStorage = (key: string, value: string) => {
+  if (typeof window === 'undefined') return;
+  try {
+    // Web: per-tab.
+    if (typeof (globalThis as any).document !== 'undefined' && typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(key, value);
+      return;
+    }
+  } catch { /* fall through */ }
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
+  } catch { /* ignore */ }
+};
+
 export const makeDeviceId = (): string => {
   if (memoDeviceId) return memoDeviceId;
-  try {
-    if (typeof localStorage !== 'undefined') {
-      const stored = localStorage.getItem(DEVICE_ID_KEY);
-      if (stored) {
-        memoDeviceId = stored;
-        return stored;
-      }
-      const created = generateDeviceId();
-      localStorage.setItem(DEVICE_ID_KEY, created);
-      memoDeviceId = created;
-      return created;
-    }
-  } catch {
-    // storage blocked (private mode / SSR) — fall back to a per-process id
+  const stored = readStorage(DEVICE_ID_KEY);
+  if (stored) {
+    memoDeviceId = stored;
+    return stored;
   }
-  memoDeviceId = generateDeviceId();
-  return memoDeviceId;
+  const created = generateDeviceId();
+  writeStorage(DEVICE_ID_KEY, created);
+  memoDeviceId = created;
+  return created;
 };
 
 interface AuthState {

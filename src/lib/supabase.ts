@@ -28,10 +28,26 @@ const assertConfigured = () => {
 };
 
 // On native, expo-sqlite/localStorage/install provides window.localStorage.
-// On web it is the browser's own storage. In the Node.js static-render pass
-// neither exists, so fall back to an in-memory shim (never shipped to users).
+// On web we use sessionStorage so each browser TAB has its own auth session.
+// This lets an owner and a tenant (or two accounts) work in different tabs
+// of the same browser without one login overwriting the other. A refresh in
+// the same tab keeps the session; a new tab starts clean (sign in again).
+// In the Node.js static-render pass neither exists, so fall back to an
+// in-memory shim (never shipped to users).
 const memoryStore = new Map<string, string>();
 const authStorage = (() => {
+  if (Platform.OS === 'web') {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const probe = '__avtar_storage_probe__';
+        sessionStorage.setItem(probe, '1');
+        sessionStorage.removeItem(probe);
+        return sessionStorage;
+      }
+    } catch {
+      // blocked — fall through
+    }
+  }
   try {
     if (typeof localStorage !== 'undefined') {
       const probe = '__avtar_storage_probe__';

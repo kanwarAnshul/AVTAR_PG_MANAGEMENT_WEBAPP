@@ -49,6 +49,7 @@ export default function OwnerReallocateRoomScreen() {
   // Tenants with an active tenancy (the only ones that can be reallocated).
   const { data: tenants, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ['owner-reallocate-tenants'],
+    refetchOnMount: 'always',
     queryFn: async () => {
       const { data, error } = await supabase
         .from('tenants')
@@ -284,7 +285,7 @@ export default function OwnerReallocateRoomScreen() {
                 description={
                   search
                     ? 'Try a different name, phone or room.'
-                    : 'Approved tenants with an active tenancy appear here.'
+                    : 'A tenant appears here only after approval AND bed assignment (active tenancy). Approve the tenant, assign a bed, then reallocate from here.'
                 }
               />
             ) : (

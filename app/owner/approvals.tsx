@@ -203,6 +203,7 @@ export default function OwnerApprovalsScreen() {
       queryClient.invalidateQueries({ queryKey: ['owner-overall-stats'] });
       queryClient.invalidateQueries({ queryKey: ['owner-tenant-directory'] });
       queryClient.invalidateQueries({ queryKey: ['owner-tenants'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-reallocate-tenants'] });
       queryClient.invalidateQueries({ queryKey: ['warden-registrations-queue'] });
       refetch();
     },

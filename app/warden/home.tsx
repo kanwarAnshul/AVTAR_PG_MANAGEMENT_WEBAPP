@@ -24,52 +24,45 @@ export default function WardenHomeScreen() {
     queryFn: async () => {
       if (!user) return null;
 
-      // 1. Get assigned property for this warden
-      const { data: membership } = await supabase
-        .from('property_memberships')
-        .select('property_id, property:properties(name, address)')
-        .eq('user_id', user.id)
-        .eq('is_active', true)
-        .maybeSingle();
+      // Run independent queries in parallel (was sequential, which made the
+      // warden home feel slow on real networks).
+      const [membershipRes, regRes, bedTotalRes, bedOccRes, dueRes, complaintsRes] =
+        await Promise.all([
+          supabase
+            .from('property_memberships')
+            .select('property_id, property:properties(name, address)')
+            .eq('user_id', user.id)
+            .eq('is_active', true)
+            .maybeSingle(),
+          supabase
+            .from('tenant_registrations')
+            .select('id', { count: 'exact', head: true })
+            .eq('status', 'pending'),
+          supabase.from('beds').select('id', { count: 'exact', head: true }),
+          supabase
+            .from('beds')
+            .select('id', { count: 'exact', head: true })
+            .eq('status', 'occupied'),
+          supabase
+            .from('invoices')
+            .select('balance_due')
+            .in('status', ['sent', 'partial', 'overdue']),
+          supabase
+            .from('complaints')
+            .select('id', { count: 'exact', head: true })
+            .in('status', ['open', 'in_progress']),
+        ]);
 
-      const propertyName = (membership?.property as any)?.name || 'AVTAR SINGH PG';
-
-      // 2. Pending registrations count
-      let pendingCount = 0;
-      const { count: regCount } = await supabase
-        .from('tenant_registrations')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'pending');
-      pendingCount = regCount || 0;
-
-      // 3. Beds count (total vs occupied)
-      let totalBeds = 0;
-      let occupiedBeds = 0;
-      const { data: beds } = await supabase
-        .from('beds')
-        .select('id, status');
-      if (beds) {
-        totalBeds = beds.length;
-        occupiedBeds = beds.filter((b) => b.status === 'occupied').length;
-      }
-
-      // 4. Overdue rent count & amount
-      let totalDuesPaise = 0;
-      const { data: overdueInvoices } = await supabase
-        .from('invoices')
-        .select('balance_due')
-        .in('status', ['sent', 'partial', 'overdue']);
-      if (overdueInvoices) {
-        totalDuesPaise = overdueInvoices.reduce((sum, i) => sum + (i.balance_due || 0), 0);
-      }
-
-      // 5. Open complaints count
-      let openComplaints = 0;
-      const { count: cCount } = await supabase
-        .from('complaints')
-        .select('*', { count: 'exact', head: true })
-        .in('status', ['open', 'in_progress']);
-      openComplaints = cCount || 0;
+      const propertyName =
+        ((membershipRes.data?.property as any)?.name as string) || 'AVTAR SINGH PG';
+      const pendingCount = regRes.count || 0;
+      const totalBeds = bedTotalRes.count || 0;
+      const occupiedBeds = bedOccRes.count || 0;
+      const totalDuesPaise = (dueRes.data || []).reduce(
+        (sum: number, i: any) => sum + (i.balance_due || 0),
+        0
+      );
+      const openComplaints = complaintsRes.count || 0;
 
       return {
         propertyName,
@@ -81,6 +74,7 @@ export default function WardenHomeScreen() {
       };
     },
     enabled: !!user,
+    staleTime: 30_000,
   });
 
   if (isLoading) return <LoadingView message="Loading warden portal..." />;

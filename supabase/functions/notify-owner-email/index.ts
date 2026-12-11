@@ -34,6 +34,7 @@ Deno.serve(async (req) => {
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  const brevoKey = Deno.env.get('BREVO_API_KEY');
   const resendKey = Deno.env.get('RESEND_API_KEY');
   const from = Deno.env.get('OWNER_EMAIL_FROM') ?? 'AVTAR PG <onboarding@resend.dev>';
 
@@ -62,10 +63,37 @@ Deno.serve(async (req) => {
   const subject = (payload.subject ?? 'AVTAR PG owner activity').slice(0, 200);
   const text = (payload.text ?? '').slice(0, 5000);
 
+  if (brevoKey) {
+    const senderMatch = from.match(/^\s*"?([^"<]+?)"?\s*<([^>]+)>\s*$/);
+    const sender = senderMatch
+      ? { name: senderMatch[1].trim(), email: senderMatch[2].trim() }
+      : { name: 'AVTAR PG Manager', email: ownerEmail };
+    const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': brevoKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: ownerEmail }],
+        subject: `AVTAR PG — ${subject}`,
+        textContent: `${text}\n\n— AVTAR PG Manager`,
+      }),
+    });
+    if (!brevoRes.ok) {
+      const detail = await brevoRes.text().catch(() => '');
+      console.warn('[notify-owner-email] Brevo error', brevoRes.status, detail);
+      return json(502, { sent: false, error: 'Email provider rejected the request' });
+    }
+    return json(200, { sent: true, provider: 'brevo' });
+  }
+
   if (!resendKey) {
     // Not configured yet: report success so the client stays silent, but make
     // the misconfiguration visible in the function logs.
-    console.warn('[notify-owner-email] RESEND_API_KEY not set — skipping send');
+    console.warn('[notify-owner-email] Neither BREVO_API_KEY nor RESEND_API_KEY is set — skipping send');
     return json(200, { sent: false, reason: 'email_not_configured' });
   }
 

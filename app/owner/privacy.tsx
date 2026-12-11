@@ -52,12 +52,24 @@ export default function OwnerPrivacyScreen() {
       setSaving(true);
       await savePrivacyPolicy(text.trim(), user?.id);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       setSaving(false);
       setIsSet(true);
       setUsesTemplate(normalize(text.trim()) === normalize(DEFAULT_PRIVACY_POLICY));
       queryClient.invalidateQueries({ queryKey: ['privacy-policy'] });
       Alert.alert('Policy Published', 'The updated privacy policy is now live for all tenants and wardens.');
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Privacy policy updated',
+          body: 'The PG Privacy Policy was updated and published for all tenants and wardens.',
+          action: 'OWNER_UPDATE_PRIVACY',
+          tableName: 'app_settings',
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setSaving(false);

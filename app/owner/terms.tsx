@@ -7,6 +7,7 @@ import { Colors, Typography, Spacing } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { friendlyDbError } from '../../src/utils/helpers';
+import { supabase } from '../../src/lib/supabase';
 import {
   DEFAULT_TERMS,
   fetchTerms,
@@ -65,13 +66,25 @@ export default function OwnerTermsScreen() {
       setSaving(true);
       await saveTerms(text.trim(), user?.id);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       setSaving(false);
       queryClient.invalidateQueries({ queryKey: ['terms-conditions'] });
       Alert.alert(
         'Terms Saved',
         'Tenants will be asked to accept the updated Terms & Conditions at their next login.'
       );
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Terms & Conditions updated',
+          body: 'Updated Terms & Conditions were published. Tenants will accept them on next login.',
+          action: 'OWNER_UPDATE_TERMS',
+          tableName: 'app_settings',
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setSaving(false);
@@ -91,6 +104,18 @@ export default function OwnerTermsScreen() {
           ? 'Tenants must read and accept the Terms & Conditions before entering the app.'
           : 'Tenants can now enter the app without accepting the Terms.'
       );
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: value ? 'Terms login gate enabled' : 'Terms login gate disabled',
+          body: `The tenant login Terms gate was turned ${value ? 'ON' : 'OFF'}.`,
+          action: 'OWNER_TOGGLE_TERMS_GATE',
+          tableName: 'app_settings',
+        });
+      } catch { /* non-fatal */ }
     } catch (err: any) {
       setGateOn(previous);
       Alert.alert('Could Not Save', err?.message ?? friendlyDbError(err));

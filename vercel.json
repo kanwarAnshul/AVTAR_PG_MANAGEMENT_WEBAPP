@@ -27,7 +27,7 @@
     { "source": "/rent", "destination": "/", "permanent": false }
   ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/" }
+    { "source": "/((?!api/).*)", "destination": "/" }
   ],
   "headers": [
     {

@@ -196,7 +196,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         role: null,
         activeDeviceId: null,
       });
-    } catch (error) {
+    } catch {
       // Non-fatal
     }
   },

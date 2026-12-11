@@ -49,6 +49,7 @@ export default function OwnerApprovalsScreen() {
   const [regRejectTarget, setRegRejectTarget] = useState<any>(null);
   const [regRejectReason, setRegRejectReason] = useState('');
   const [regRejectError, setRegRejectError] = useState('');
+  const [regLimit, setRegLimit] = useState(50);
 
   // Checkout requests (migration 010)
   const [checkoutToApprove, setCheckoutToApprove] = useState<any>(null);
@@ -58,12 +59,15 @@ export default function OwnerApprovalsScreen() {
   const [checkoutBusy, setCheckoutBusy] = useState(false);
 
   const { data: queue = [], isLoading, refetch, isRefetching } = useQuery({
-    queryKey: ['owner-approvals-queue'],
+    queryKey: ['owner-approvals-queue', regLimit],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('tenant_registrations')
-        .select('*')
-        .order('created_at', { ascending: false });
+        .select(
+          'id, user_id, property_id, full_name, phone, category, status, verification_method, decision_reason, college_name, company_name, photo_url, address_proof_url, aadhaar_front_url, aadhaar_back_url, pan_encrypted, created_at'
+        )
+        .order('created_at', { ascending: false })
+        .limit(regLimit);
 
       if (error) throw error;
       return data || [];
@@ -237,8 +241,10 @@ export default function OwnerApprovalsScreen() {
       setActionLoading(true);
       await rejectRegistration(regRejectTarget.id, regRejectReason.trim());
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      const rejectedId = regRejectTarget?.id ?? null;
       const rejectedName = regRejectTarget?.full_name ?? 'Tenant';
+      const reason = regRejectReason.trim();
       setActionLoading(false);
       setRegRejectTarget(null);
       setRegRejectReason('');
@@ -249,6 +255,20 @@ export default function OwnerApprovalsScreen() {
       queryClient.invalidateQueries({ queryKey: ['owner-approvals-queue'] });
       queryClient.invalidateQueries({ queryKey: ['owner-overall-stats'] });
       refetch();
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Registration rejected',
+          body: `${rejectedName}'s registration was rejected (${reason}).`,
+          action: 'OWNER_REJECT_REGISTRATION',
+          tableName: 'tenant_registrations',
+          recordId: rejectedId,
+          skipAudit: true,
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setActionLoading(false);
@@ -376,7 +396,8 @@ export default function OwnerApprovalsScreen() {
       }
       return true;
     },
-    onSuccess: () => {
+    onSuccess: async (_data, req) => {
+      const reason = rejectReason.trim();
       setCheckoutBusy(false);
       setRejectTarget(null);
       setRejectReason('');
@@ -386,6 +407,20 @@ export default function OwnerApprovalsScreen() {
         type: 'success',
         text: 'Checkout request rejected and the tenant was notified with your reason.',
       });
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Checkout request rejected',
+          body: `${req?.tenant_name ?? 'Tenant'}'s checkout request was rejected (${reason}).`,
+          action: 'OWNER_REJECT_CHECKOUT',
+          tableName: 'checkout_requests',
+          recordId: req?.id ?? null,
+          skipAudit: true,
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setCheckoutBusy(false);
@@ -513,6 +548,15 @@ export default function OwnerApprovalsScreen() {
                 </TouchableOpacity>
               </Card>
             ))}
+            {queue.length >= regLimit && (
+              <Button
+                title="Load more registrations"
+                variant="outline"
+                size="sm"
+                onPress={() => setRegLimit((prev) => prev + 50)}
+                style={{ marginTop: Spacing.sm }}
+              />
+            )}
           </>
         )}
 

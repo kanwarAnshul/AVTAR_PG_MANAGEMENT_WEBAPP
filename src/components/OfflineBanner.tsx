@@ -38,7 +38,7 @@ export const OfflineBanner: React.FC = () => {
         useNativeDriver: true,
       }).start();
     }
-  }, [isOnline]);
+  }, [isOnline, pulse, slide]);
 
   // Only render when should show (after initial detection delay)
   if (!show) return null;

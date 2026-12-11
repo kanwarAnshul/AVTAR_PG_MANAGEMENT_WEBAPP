@@ -17,7 +17,7 @@ export const unstable_settings = { anchor: 'home' };
 export default function TenantLayout() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
-  const { session, isInitialized, user, role, profile, signOut } = useAuthStore();
+  const { session, isInitialized, user, role, profile, signOut, refreshProfile } = useAuthStore();
   const { unreadCount, fetchNotifications, subscribeToNotifications } = useNotificationStore();
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -34,12 +34,19 @@ export default function TenantLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
+  useEffect(() => {
+    if (session && !role) {
+      refreshProfile();
+    }
+  }, [session, role, refreshProfile]);
+
   // Deep links bypass app/index.tsx, so every portal enforces its own guard:
   // wait for the stored session to restore, then require a signed-in user.
   if (!isInitialized) return <LoadingView message="Starting AVTAR PG..." />;
   if (!session) return <Redirect href="/(auth)/welcome" />;
+  if (!role) return <LoadingView message="Verifying access..." />;
 
-  if (role && role !== 'tenant') return <Redirect href="/" />;
+  if (role !== 'tenant') return <Redirect href="/" />;
 
   const onRefresh = async () => {
     setRefreshing(true);

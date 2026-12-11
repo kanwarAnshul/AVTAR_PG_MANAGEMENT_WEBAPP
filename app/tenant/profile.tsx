@@ -67,14 +67,13 @@ export default function TenantProfileScreen() {
           *,
           property:properties(*),
           registration:tenant_registrations(*),
-          tenancy:tenancies!inner(
+          tenancy:tenancies(
             id, monthly_rent, deposit_paid, check_in_date, status,
             room:rooms(room_no, sharing_type),
             bed:beds(label)
           )
         `)
         .eq('user_id', user.id)
-        .eq('tenancies.status', 'active')
         .maybeSingle();
 
       return tenant;
@@ -165,7 +164,7 @@ export default function TenantProfileScreen() {
 
   if (isLoading) return <LoadingView message="Loading profile..." />;
 
-  const tenancy = (tenantInfo?.tenancy as any)?.[0];
+  const tenancy = ((tenantInfo?.tenancy as any[]) ?? []).find((t) => t.status === 'active');
   const reg = tenantInfo?.registration;
 
   return (

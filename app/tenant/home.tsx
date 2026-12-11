@@ -29,40 +29,45 @@ export default function TenantHomeScreen() {
         .select(`
           *,
           property:properties(name, address),
-          current_tenancy:tenancies!inner(
+          current_tenancy:tenancies(
             id, monthly_rent, deposit_paid, check_in_date, status,
             room:rooms(room_no, floor, sharing_type),
             bed:beds(label)
           )
         `)
         .eq('user_id', user.id)
-        .eq('tenancies.status', 'active')
         .maybeSingle();
 
       const tenantId = tenant?.id ?? '';
       const propertyId = tenant?.property_id ?? '';
 
       const [pendingInvoicesRes, recentComplaintsRes, noticesRes] = await Promise.all([
-        supabase
-          .from('invoices')
-          .select('id, billing_period, total_amount, paid_amount, balance_due, status, due_date')
-          .eq('tenant_id', tenantId)
-          .in('status', ['sent', 'partial', 'overdue'])
-          .order('due_date', { ascending: true })
-          .limit(3),
-        supabase
-          .from('complaints')
-          .select('id, title, status, priority, created_at')
-          .eq('tenant_id', tenantId)
-          .order('created_at', { ascending: false })
-          .limit(3),
-        supabase
-          .from('notices')
-          .select('id, title, type, is_pinned, created_at')
-          .eq('property_id', propertyId)
-          .order('is_pinned', { ascending: false })
-          .order('created_at', { ascending: false })
-          .limit(3),
+        tenantId
+          ? supabase
+              .from('invoices')
+              .select('id, billing_period, total_amount, paid_amount, balance_due, status, due_date')
+              .eq('tenant_id', tenantId)
+              .in('status', ['sent', 'partial', 'overdue'])
+              .order('due_date', { ascending: true })
+              .limit(3)
+          : Promise.resolve({ data: [] }),
+        tenantId
+          ? supabase
+              .from('complaints')
+              .select('id, title, status, priority, created_at')
+              .eq('tenant_id', tenantId)
+              .order('created_at', { ascending: false })
+              .limit(3)
+          : Promise.resolve({ data: [] }),
+        propertyId
+          ? supabase
+              .from('notices')
+              .select('id, title, type, is_pinned, created_at')
+              .eq('property_id', propertyId)
+              .order('is_pinned', { ascending: false })
+              .order('created_at', { ascending: false })
+              .limit(3)
+          : Promise.resolve({ data: [] }),
       ]);
 
       return {
@@ -79,7 +84,7 @@ export default function TenantHomeScreen() {
   if (isLoading) return <LoadingView message="Loading dashboard..." />;
 
   const { tenant, pendingInvoices, recentComplaints, notices } = tenantData ?? {};
-  const tenancy = (tenant?.current_tenancy as any)?.[0];
+  const tenancy = ((tenant?.current_tenancy as any[]) ?? []).find((t) => t.status === 'active');
   const totalDue = pendingInvoices?.reduce((sum: number, inv: any) => sum + inv.balance_due, 0) ?? 0;
 
   return (

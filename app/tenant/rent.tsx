@@ -35,14 +35,15 @@ export default function TenantRentScreen() {
       if (!user) return null;
       const { data: tenant } = await supabase
         .from('tenants')
-        .select('id, property_id, full_name, property:properties(name), current_tenancy:tenancies!inner(id, due_day, check_in_date, room:rooms(room_no), bed:beds(label))')
+        .select('id, property_id, full_name, property:properties(name), current_tenancy:tenancies(id, status, due_day, check_in_date, room:rooms(room_no), bed:beds(label))')
         .eq('user_id', user.id)
-        .eq('tenancies.status', 'active')
         .maybeSingle();
 
       if (!tenant) return null;
 
-      const tenancy = (tenant as any).current_tenancy?.[0];
+      const activeTenancies = ((tenant as any).current_tenancy ?? []).filter((t: any) => t.status === 'active');
+      (tenant as any).current_tenancy = activeTenancies;
+      const tenancy = activeTenancies[0];
       // Default due day = allocation (check-in) day per business rule.
       const defaultDueDay = tenancy?.due_day ??
         (tenancy?.check_in_date ? new Date(tenancy.check_in_date).getDate() : new Date().getDate());

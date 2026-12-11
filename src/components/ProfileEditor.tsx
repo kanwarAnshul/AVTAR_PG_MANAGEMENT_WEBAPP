@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Colors, Typography, Spacing } from '../constants/theme';
 import { useThemeStore } from '../stores/themeStore';
 import { useAuthStore } from '../stores/authStore';
-import { supabase, uploadFile, isSupabaseConfigured } from '../lib/supabase';
+import { supabase, uploadFile, getSignedUrl, isSupabaseConfigured } from '../lib/supabase';
 import { friendlyDbError } from '../utils/helpers';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
@@ -24,8 +24,27 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ tenantMode = false
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [newPassword, setNewPassword] = useState('');
-  const [photoUri, setPhotoUri] = useState<string | null>(profile?.avatar_url ?? null);
+  const [signedAvatarUrl, setSignedAvatarUrl] = useState<string | null>(null);
+  const [pickedLocalUri, setPickedLocalUri] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const storedAvatar = profile?.avatar_url ?? null;
+  const directAvatarUrl =
+    storedAvatar && /^(https?:|data:|blob:|file:)/.test(storedAvatar) ? storedAvatar : null;
+  const photoUri = pickedLocalUri ?? directAvatarUrl ?? signedAvatarUrl;
+
+  React.useEffect(() => {
+    let alive = true;
+    if (pickedLocalUri || !storedAvatar || directAvatarUrl || !isSupabaseConfigured) {
+      return;
+    }
+    getSignedUrl('tenant_docs', storedAvatar, 3600)
+      .then((url) => {
+        if (alive && url) setSignedAvatarUrl(url);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [storedAvatar, directAvatarUrl, pickedLocalUri]);
 
   const pickPhoto = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -33,7 +52,9 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ tenantMode = false
       allowsEditing: true,
       quality: 0.7,
     });
-    if (!res.canceled && res.assets[0]) setPhotoUri(res.assets[0].uri);
+    if (!res.canceled && res.assets[0]) {
+      setPickedLocalUri(res.assets[0].uri);
+    }
   };
 
   const save = async () => {
@@ -41,10 +62,11 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ tenantMode = false
     setSaving(true);
     try {
       let avatarUrl = profile?.avatar_url ?? null;
-      if (photoUri && photoUri.startsWith('file')) {
+      if (pickedLocalUri) {
         const path = `${user.id}/avatar_${Date.now()}.jpg`;
-        await uploadFile('tenant_docs', path, { uri: photoUri, name: `avatar_${Date.now()}.jpg`, type: 'image/jpeg' });
+        await uploadFile('tenant_docs', path, { uri: pickedLocalUri, name: `avatar_${Date.now()}.jpg`, type: 'image/jpeg' });
         avatarUrl = path;
+        setPickedLocalUri(null);
       }
 
       if (isSupabaseConfigured) {

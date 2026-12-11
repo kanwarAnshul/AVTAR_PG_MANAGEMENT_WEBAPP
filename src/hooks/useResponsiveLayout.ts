@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Dimensions, Platform } from 'react-native';
+import { Dimensions } from 'react-native';
 
-const { width: initialWidth, height: initialHeight } = Dimensions.get('window');
+const { width: initialWidth } = Dimensions.get('window');
 
 // Breakpoints
 const MOBILE_MAX = 640;    // up to 480px phone

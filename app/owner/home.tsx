@@ -10,7 +10,6 @@ import { useThemeStore } from '../../src/stores/themeStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { formatCurrency, occupancyPercent } from '../../src/utils/helpers';
 import { Card } from '../../src/components/ui/Card';
-import { LoadingView } from '../../src/components/ui';
 import { useResponsiveGrid } from '../../src/hooks/useResponsiveGrid';
 
 export default function OwnerHomeScreen() {
@@ -20,9 +19,9 @@ export default function OwnerHomeScreen() {
   const [rulesPromptDismissed, setRulesPromptDismissed] = useState(false);
 
   // Responsive grid configuration — called at component top level
-  const { columns, isDesktop, isTablet, cardMargin, sectionPadding } = useResponsiveGrid();
+  useResponsiveGrid();
 
-  const { data: stats, isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const { data: stats, refetch, isRefetching } = useQuery({
     queryKey: ['owner-overall-stats', user?.id],
     queryFn: async () => {
       // Live queries only — zeros until real records exist (no dummy totals).

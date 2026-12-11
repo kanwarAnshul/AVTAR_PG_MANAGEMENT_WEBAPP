@@ -1,4 +1,4 @@
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { friendlyDbError, DUE_REMINDER_LEAD_DAYS } from '../utils/helpers';
 import type { NotificationType } from '../types';
@@ -459,17 +459,50 @@ export const notifyOwnerAction = async (input: {
     } catch { /* non-fatal */ }
   }
 
-  // Best-effort real email (works when the Edge Function is deployed).
+  // Best-effort real email:
+  // 1) Try the Vercel Serverless Function (`/api/notify-owner-email`) first so
+  //    email delivery works automatically with free-tier Brevo/Resend/Mailjet
+  //    env vars on Vercel without needing Supabase CLI edge-function deploys.
+  // 2) Fall back to the Supabase Edge Function (`notify-owner-email`) if set up.
   try {
     if (input.ownerEmail) {
-      await supabase.functions.invoke('notify-owner-email', {
-        body: {
-          to: input.ownerEmail,
-          subject: input.title,
-          text: input.body,
-          action: input.action,
-        },
-      });
+      const payload = {
+        subject: input.title,
+        text: input.body,
+        action: input.action,
+      };
+      let delivered = false;
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        if (accessToken) {
+          const apiBase =
+            Platform.OS === 'web'
+              ? ''
+              : (process.env.EXPO_PUBLIC_APP_URL ?? 'https://avtar-pg-manager.vercel.app').replace(/\/+$/, '');
+          const resp = await fetch(`${apiBase}/api/notify-owner-email`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+          });
+          if (resp.ok) {
+            const json = await resp.json().catch(() => ({}));
+            if ((json as any)?.sent) delivered = true;
+          }
+        }
+      } catch { /* fall through to Supabase Edge Function */ }
+
+      if (!delivered) {
+        await supabase.functions.invoke('notify-owner-email', {
+          body: {
+            to: input.ownerEmail,
+            ...payload,
+          },
+        });
+      }
     }
-  } catch { /* no edge function / offline — in-app notification already sent */ }
+  } catch { /* no email provider configured / offline — in-app notification already sent */ }
 };

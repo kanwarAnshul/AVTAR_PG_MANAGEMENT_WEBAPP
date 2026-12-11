@@ -13,12 +13,13 @@ import { ScreenHeader, ConfirmDialog } from '../../src/components/ui';
 import { ThemePicker } from '../../src/components/ThemePicker';
 import { Button } from '../../src/components/ui/Button';
 import { ensurePanKey, getPanKeyStatus } from '../../src/services/messaging';
+import { supabase } from '../../src/lib/supabase';
 import { useI18n } from '../../src/hooks/useI18n';
 
 export default function OwnerSettingsScreen() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
-  const { profile, signOut } = useAuthStore();
+  const { profile, user, signOut } = useAuthStore();
   const { t, language, setLanguage, options } = useI18n();
 
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
@@ -37,7 +38,19 @@ export default function OwnerSettingsScreen() {
     try {
       await ensurePanKey();
       await loadPanStatus();
-      setPanMessage('PAN encryption key is active. Employee PAN numbers can now be decrypted.');
+      setPanMessage('PAN encryption key is active. Legacy employee PAN numbers can now be decrypted.');
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Legacy PAN encryption key checked',
+          body: 'The legacy PAN encryption key was verified/repaired in Owner Settings.',
+          action: 'OWNER_REPAIR_PAN_KEY',
+          tableName: 'app_secrets',
+        });
+      } catch { /* non-fatal */ }
     } catch (err: any) {
       setPanMessage(err?.message ?? 'PAN key repair failed.');
     } finally {
@@ -127,7 +140,7 @@ export default function OwnerSettingsScreen() {
         </Card>
 
         <Card style={styles.card}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>PAN ENCRYPTION KEY</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>LEGACY PAN ENCRYPTION KEY</Text>
           <View style={styles.secRow}>
             <Text style={[styles.secLabel, { color: theme.text }]}>Key status</Text>
             <Badge
@@ -137,7 +150,7 @@ export default function OwnerSettingsScreen() {
             />
           </View>
           <Text style={[styles.infoText, { color: theme.textSecondary }]}>
-            If an employee PAN cannot be decrypted, tap repair. The key is generated inside the database and is never shown to anyone.
+            For legacy employee records only (new registrations use Aadhaar). If an older PAN cannot be decrypted, tap repair.
           </Text>
           {!!panMessage && <Text style={[styles.infoText, { color: panStatus?.exists ? Colors.success : theme.error }]}>{panMessage}</Text>}
           <Button title="Repair / Generate PAN Key" variant="secondary" size="sm" onPress={repairPanKey} isLoading={panBusy} style={{ marginTop: Spacing.sm }} />

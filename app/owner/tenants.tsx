@@ -6,6 +6,8 @@ import * as Linking from 'expo-linking';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Colors, Typography, Spacing, BorderRadius } from '../../src/constants/theme';
 import { useThemeStore } from '../../src/stores/themeStore';
+import { useAuthStore } from '../../src/stores/authStore';
+import { supabase } from '../../src/lib/supabase';
 import { formatCurrency, formatDate } from '../../src/utils/helpers';
 import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
@@ -21,6 +23,7 @@ import {
 export default function OwnerTenantsScreen() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
+  const { user } = useAuthStore();
 
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<OwnerTenantRow | null>(null);
@@ -35,11 +38,25 @@ export default function OwnerTenantsScreen() {
 
   const messageMutation = useMutation({
     mutationFn: () => sendPersonalMessage(selected!.user_id, messageTitle.trim(), messageBody.trim()),
-    onSuccess: () => {
-      Alert.alert('Message sent', `${selected?.full_name} received a live notification.`);
+    onSuccess: async () => {
+      const recipientName = selected?.full_name ?? 'Tenant';
+      const sentTitle = messageTitle.trim();
+      Alert.alert('Message sent', `${recipientName} received a live notification.`);
       setMessageTitle('');
       setMessageBody('');
       setMessageError('');
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Personal message sent',
+          body: `Sent "${sentTitle}" to ${recipientName}.`,
+          action: 'OWNER_SEND_MESSAGE',
+          tableName: 'notifications',
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => setMessageError(err?.message ?? 'Could not send message'),
   });
@@ -95,7 +112,7 @@ export default function OwnerTenantsScreen() {
                       {t.category?.toUpperCase()} · {t.email}
                     </Text>
                     <Text style={[styles.meta, { color: theme.textSecondary }]}>
-                      {t.property_name} · Room {t.room_no || '—'}{t.bed_label ? `/${t.bed_label}` : ''}
+                      {t.property_name} · {t.room_no ? `Room ${t.room_no}${t.bed_label ? `/${t.bed_label}` : ''}` : 'Needs bed assignment'}
                     </Text>
                   </View>
                   <Badge label={t.registration_status ?? 'approved'} status="approved" size="sm" />

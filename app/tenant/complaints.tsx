@@ -43,9 +43,8 @@ export default function TenantComplaintsScreen() {
       if (!user) return null;
       const { data: tenant } = await supabase
         .from('tenants')
-        .select('id, property_id, current_tenancy:tenancies!inner(room_id)')
+        .select('id, property_id, current_tenancy:tenancies(room_id, status)')
         .eq('user_id', user.id)
-        .eq('tenancies.status', 'active')
         .maybeSingle();
 
       if (!tenant) return null;
@@ -93,7 +92,7 @@ export default function TenantComplaintsScreen() {
         });
       }
 
-      const tenancy = (data.tenant.current_tenancy as any)?.[0];
+      const tenancy = ((data.tenant.current_tenancy as any[]) ?? []).find((t) => t.status === 'active');
       const { error } = await supabase.from('complaints').insert({
         tenant_id: data.tenant.id,
         property_id: data.tenant.property_id,

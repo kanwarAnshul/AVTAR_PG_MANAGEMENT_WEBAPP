@@ -111,7 +111,7 @@ export default function OwnerReportsScreen() {
       }
       return count || 0;
     },
-    onSuccess: (count) => {
+    onSuccess: async (count) => {
       setActionLoading(false);
       queryClient.invalidateQueries({ queryKey: ['owner-overall-stats'] });
       queryClient.invalidateQueries({ queryKey: ['warden-dues-list'] });
@@ -119,6 +119,18 @@ export default function OwnerReportsScreen() {
         'Invoices Generated',
         `Generated ${count} monthly invoices for ${currentPeriod}. Duplicates were safely skipped.`
       );
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Monthly bills generated',
+          body: `Generated ${count} monthly invoice(s) for ${currentPeriod}.`,
+          action: 'OWNER_GENERATE_BILLS',
+          tableName: 'invoices',
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setActionLoading(false);
@@ -145,7 +157,9 @@ export default function OwnerReportsScreen() {
 
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      const desc = expenseDesc.trim();
+      const amt = expenseAmount;
       setActionLoading(false);
       setExpenseModalVisible(false);
       setExpenseDesc('');
@@ -153,6 +167,18 @@ export default function OwnerReportsScreen() {
       queryClient.invalidateQueries({ queryKey: ['owner-financial-reports'] });
       queryClient.invalidateQueries({ queryKey: ['owner-overall-stats'] });
       Alert.alert('Expense Logged', 'Expense added to accounts statement.');
+      try {
+        const { notifyOwnerAction } = await import('../../src/services/messaging');
+        const ownerEmail = (user as any)?.email ?? (await supabase.auth.getUser()).data.user?.email ?? null;
+        await notifyOwnerAction({
+          actorId: user?.id ?? '',
+          ownerEmail,
+          title: 'Expense logged',
+          body: `Added ₹${amt} expense (${expenseCategory}): ${desc}.`,
+          action: 'OWNER_ADD_EXPENSE',
+          tableName: 'expenses',
+        });
+      } catch { /* non-fatal */ }
     },
     onError: (err: any) => {
       setActionLoading(false);

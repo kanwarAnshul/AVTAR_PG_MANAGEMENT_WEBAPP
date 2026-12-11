@@ -3,9 +3,24 @@ import { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { Profile, UserRole } from '../types';
 
-/** Stable-per-load device identifier. Never import Node's 'crypto' here:
- *  it does not exist in the browser/React Native bundle. */
-export const makeDeviceId = (): string => {
+/**
+ * Stable device identifier.
+ *
+ * IMPORTANT: this must return the SAME value for every call during an app
+ * session (and ideally across reloads). The previous implementation generated
+ * a fresh random UUID on every call, so `initialize()` and the login screen
+ * produced different ids. `setSession()` then mistook the current device for
+ * "another device" and wiped the just-created session — which is why signing
+ * in bounced straight back to the login screen.
+ *
+ * On web the id is persisted in localStorage so it survives reloads; on native
+ * (or when storage is unavailable) it is memoised for the process lifetime.
+ * Never import Node's 'crypto' here: it does not exist in the browser bundle.
+ */
+const DEVICE_ID_KEY = 'avtar.deviceId';
+let memoDeviceId: string | null = null;
+
+const generateDeviceId = (): string => {
   try {
     if (typeof crypto !== 'undefined' && typeof (crypto as any).randomUUID === 'function') {
       return (crypto as any).randomUUID();
@@ -14,6 +29,27 @@ export const makeDeviceId = (): string => {
     // fall through
   }
   return `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+};
+
+export const makeDeviceId = (): string => {
+  if (memoDeviceId) return memoDeviceId;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const stored = localStorage.getItem(DEVICE_ID_KEY);
+      if (stored) {
+        memoDeviceId = stored;
+        return stored;
+      }
+      const created = generateDeviceId();
+      localStorage.setItem(DEVICE_ID_KEY, created);
+      memoDeviceId = created;
+      return created;
+    }
+  } catch {
+    // storage blocked (private mode / SSR) — fall back to a per-process id
+  }
+  memoDeviceId = generateDeviceId();
+  return memoDeviceId;
 };
 
 interface AuthState {
@@ -48,24 +84,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   allowConcurrentSessions: false,
 
   setSession: (session, deviceId) => {
-    // Check if already logged in on another device (when not allowing concurrent)
-    if (!get().allowConcurrentSessions && get().activeDeviceId && get().activeDeviceId !== deviceId) {
-      // Already logged in on another device - clear session here
-      // The UI will show a message to logout first
-      set({
-        session: null,
-        user: null,
-        profile: null,
-        role: null,
-        activeDeviceId: null,
-      });
-    } else {
-      set({
-        session,
-        user: session?.user ?? null,
-        activeDeviceId: deviceId,
-      });
-    }
+    // This store belongs to *this* client only, so a differing `activeDeviceId`
+    // can only be a stale/regenerated id — never another device. Never drop a
+    // valid session here: the user just authenticated successfully.
+    set({
+      session,
+      user: session?.user ?? null,
+      activeDeviceId: session ? deviceId : null,
+    });
   },
 
   setProfile: (profile) => {
@@ -95,7 +121,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       );
 
       const { data: { session } } = await Promise.race([sessionPromise, timeoutPromise]);
-      set({ session, user: session?.user ?? null, activeDeviceId: deviceId });
+      set({
+        session,
+        user: session?.user ?? null,
+        activeDeviceId: session ? deviceId : null,
+      });
 
       if (session?.user) {
         try {

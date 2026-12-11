@@ -89,6 +89,16 @@ export default function LoginScreen() {
         }
       }
 
+      // Single-device policy: revoke every *other* session for this account.
+      // This is enforced server-side by GoTrue (scope 'others'), so a device
+      // that was signed in elsewhere is logged out instead of both devices
+      // silently sharing the account. The current session is preserved.
+      try {
+        await supabase.auth.signOut({ scope: 'others' });
+      } catch {
+        // Never block a valid sign-in because session revocation failed.
+      }
+
       // index.tsx owns the role redirect, but it is not mounted while this
       // screen is visible. Publish the session to the store and navigate to
       // it explicitly so the user reaches their portal immediately.

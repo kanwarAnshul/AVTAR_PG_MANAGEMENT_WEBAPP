@@ -59,6 +59,12 @@ export default function OwnerSetupScreen() {
 
   const finishClaim = async (session: Session | null) => {
     if (session) {
+      // Single-device policy: this new owner session becomes the only one.
+      try {
+        await supabase.auth.signOut({ scope: 'others' });
+      } catch {
+        // Non-fatal.
+      }
       useAuthStore.getState().setSession(session, makeDeviceId());
     }
     await useAuthStore.getState().refreshProfile();

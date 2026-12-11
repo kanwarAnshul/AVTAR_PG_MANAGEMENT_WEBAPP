@@ -10,6 +10,7 @@ import { useNotificationStore } from '../../src/stores/notificationStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useI18n } from '../../src/hooks/useI18n';
 import { PortalSidebar, SidebarItem } from '../../src/components/ui/PortalSidebar';
+import { LoadingView } from '../../src/components/ui';
 
 // Deep links into the owner tabs should keep Home underneath.
 export const unstable_settings = { anchor: 'home' };
@@ -17,7 +18,7 @@ export const unstable_settings = { anchor: 'home' };
 export default function OwnerLayout() {
   const { isDark } = useThemeStore();
   const theme = isDark ? Colors.dark : Colors.light;
-  const { user, role, profile, signOut } = useAuthStore();
+  const { session, isInitialized, user, role, profile, signOut } = useAuthStore();
   const { unreadCount, fetchNotifications, subscribeToNotifications } = useNotificationStore();
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -33,6 +34,11 @@ export default function OwnerLayout() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+
+  // Deep links bypass app/index.tsx, so every portal enforces its own guard:
+  // wait for the stored session to restore, then require a signed-in user.
+  if (!isInitialized) return <LoadingView message="Starting AVTAR PG..." />;
+  if (!session) return <Redirect href="/(auth)/welcome" />;
 
   // Role portals are literal URL folders, so guard them.
   if (role && role !== 'owner') {
@@ -116,6 +122,7 @@ export default function OwnerLayout() {
         <Tabs.Screen name="tenants" />
         <Tabs.Screen name="approvals" />
         <Tabs.Screen name="rooms" />
+        <Tabs.Screen name="reallocate-room" />
         <Tabs.Screen name="wardens" />
         <Tabs.Screen name="reports" />
         <Tabs.Screen name="notices" />

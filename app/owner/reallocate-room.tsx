@@ -44,6 +44,7 @@ export default function OwnerReallocateRoomScreen() {
   const [selectedTenant, setSelectedTenant] = useState<TenantRow | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<RoomRow | null>(null);
   const [selectedBed, setSelectedBed] = useState<{ id: string; label: string } | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
 
   // Tenants with an active tenancy (the only ones that can be reallocated).
   const { data: tenants, isLoading, refetch, isRefetching } = useQuery({
@@ -124,17 +125,32 @@ export default function OwnerReallocateRoomScreen() {
       if (!tenancy) throw new Error('No active tenancy found for this tenant.');
       if (tenancy.bed_id === newBedId) throw new Error('The tenant is already in this bed.');
 
+      // 2. Refuse to move into a bed that still has a live allocation. The
+      //    `available` status alone can be stale, and the DB enforces one
+      //    active allocation per bed (`uq_bed_active`).
+      const { data: targetAlloc, error: targetError } = await supabase
+        .from('bed_allocations')
+        .select('id')
+        .eq('bed_id', newBedId)
+        .is('released_at', null)
+        .maybeSingle();
+
+      if (targetError) throw new Error(friendlyDbError(targetError));
+      if (targetAlloc) {
+        throw new Error('That bed is already occupied. Refresh and choose another bed.');
+      }
+
       const oldBedId = tenancy.bed_id;
 
-      // 2. Point the tenancy at the new room/bed.
-      const { error: updateError } = await supabase
-        .from('tenancies')
-        .update({ room_id: selectedRoom.id, bed_id: newBedId })
-        .eq('id', tenancy.id);
+      // Keep the old allocation around so we can restore it if a later step fails.
+      const { data: oldAlloc } = await supabase
+        .from('bed_allocations')
+        .select('id')
+        .eq('tenancy_id', tenancy.id)
+        .is('released_at', null)
+        .maybeSingle();
 
-      if (updateError) throw new Error(friendlyDbError(updateError));
-
-      // 3. Release the old bed allocation, record the new one.
+      // 3. Release the old bed allocation.
       const { error: releaseError } = await supabase
         .from('bed_allocations')
         .update({ released_at: new Date().toISOString() })
@@ -143,13 +159,40 @@ export default function OwnerReallocateRoomScreen() {
 
       if (releaseError) throw new Error(friendlyDbError(releaseError));
 
+      // 4. Record the new allocation.
       const { error: allocateError } = await supabase
         .from('bed_allocations')
         .insert({ bed_id: newBedId, tenancy_id: tenancy.id, allocated_by: user?.id });
 
-      if (allocateError) throw new Error(friendlyDbError(allocateError));
+      if (allocateError) {
+        // Roll the old allocation back so the tenant is never left bed-less.
+        if (oldAlloc) {
+          await supabase.from('bed_allocations').update({ released_at: null }).eq('id', oldAlloc.id);
+        }
+        throw new Error(friendlyDbError(allocateError));
+      }
 
-      // 4. Keep bed statuses consistent.
+      // 5. Point the tenancy at the new room/bed.
+      const { error: updateError } = await supabase
+        .from('tenancies')
+        .update({ room_id: selectedRoom.id, bed_id: newBedId })
+        .eq('id', tenancy.id);
+
+      if (updateError) {
+        // Roll everything back.
+        await supabase
+          .from('bed_allocations')
+          .delete()
+          .eq('bed_id', newBedId)
+          .eq('tenancy_id', tenancy.id)
+          .is('released_at', null);
+        if (oldAlloc) {
+          await supabase.from('bed_allocations').update({ released_at: null }).eq('id', oldAlloc.id);
+        }
+        throw new Error(friendlyDbError(updateError));
+      }
+
+      // 6. Keep bed statuses consistent.
       await supabase.from('beds').update({ status: 'available' }).eq('id', oldBedId);
       const { error: bedError } = await supabase
         .from('beds')
@@ -158,13 +201,15 @@ export default function OwnerReallocateRoomScreen() {
 
       if (bedError) throw new Error(friendlyDbError(bedError));
 
-      // 5. Audit trail (non-fatal).
+      // 7. Audit trail (non-fatal).
       try {
         await supabase.from('audit_events').insert({
           actor_id: user?.id,
           action: 'OWNER_REALLOCATE_ROOM',
           table_name: 'tenancies',
           record_id: tenancy.id,
+          old_data: { room_id: tenancy.room_id, bed_id: oldBedId },
+          new_data: { room_id: selectedRoom.id, bed_id: newBedId },
         });
       } catch {
         /* non-fatal */
@@ -173,8 +218,8 @@ export default function OwnerReallocateRoomScreen() {
       return { tenantId, newBedId };
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['owner-reallocate-tenants'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-reallocate-rooms'] });
+      queryClient.invalidateQueries();
+      setMutationError(null);
       setSelectedRoom(null);
       setSelectedBed(null);
       setSelectedTenant(null);
@@ -184,8 +229,6 @@ export default function OwnerReallocateRoomScreen() {
       setMutationError(err?.message ?? 'Could not reallocate room.');
     },
   });
-
-  const [mutationError, setMutationError] = useState<string | null>(null);
 
   const filteredTenants = useMemo(() => {
     const q = search.trim().toLowerCase();

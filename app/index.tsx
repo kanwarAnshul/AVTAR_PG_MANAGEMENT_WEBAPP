@@ -13,7 +13,7 @@ type GateState = 'idle' | 'checking' | 'allow' | 'required';
 type ApprovalState = 'idle' | 'checking' | 'allow' | 'pending';
 
 export default function Index() {
-  const { session, profile, isInitialized, configError, signOut } = useAuthStore();
+  const { session, profile, isInitialized, configError, signOut, refreshProfile } = useAuthStore();
   const [safetyReady, setSafetyReady] = useState(false);
   const [gate, setGate] = useState<GateState>('idle');
   const [approval, setApproval] = useState<ApprovalState>('idle');
@@ -27,6 +27,16 @@ export default function Index() {
     const timer = setTimeout(() => setSafetyReady(true), 2500);
     return () => clearTimeout(timer);
   }, []);
+
+  // If a session exists but the profile has not arrived yet (slow network or a
+  // deep link straight into a portal), fetch it so the role router does not
+  // briefly fall through to the tenant portal.
+  useEffect(() => {
+    if (session && !profile) {
+      refreshProfile();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user?.id, profile?.id]);
 
   // ── Owner approval gate (tenants only) ──────────────────────
   // The profile row is created at signup, but a tenant may only enter
